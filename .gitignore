@@ -1,0 +1,65 @@
+# =============================================================================
+# macOS General
+# =============================================================================
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+.Spotlight-V100
+.Trashes
+
+# =============================================================================
+# Xcode & Swift Package Manager
+# =============================================================================
+DerivedData/
+build/
+dist/
+*.build/
+.build/
+.swiftpm/
+
+# Xcode user-specific data (never commit)
+xcuserdata/
+*.xcuserdatad/
+*.xccheckout
+*.moved-aside
+*.ipa
+*.dSYM.zip
+*.dSYM
+timeline.xctimeline
+playground.xcworkspace
+
+# SwiftPM generated Xcode workspaces inside Package directories
+Packages/*/.swiftpm/
+
+# =============================================================================
+# Build Artifacts & Packaging
+# =============================================================================
+*.app
+*.dmg
+*.pkg
+*.zip
+
+# =============================================================================
+# Secrets, Credentials & Raw Local Captures (NEVER COMMIT)
+# =============================================================================
+.env
+.env.*
+!.env.example
+*.pem
+*.p12
+*.mobileprovision
+*secrets*.json
+*auth*.local.json
+doc/captures/*.raw.json
+Tests/**/Fixtures/*.raw.json
+
+# =============================================================================
+# Editor & AI Local Scratch
+# =============================================================================
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.claude/settings.local.json
