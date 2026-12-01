@@ -18,14 +18,87 @@ public protocol LocalProcessInspecting: Sendable {
     func findAntigravityServers() async -> [LocalServerCandidate]
 }
 
+private struct AntigravityDaemonFileDTO: Decodable, Sendable {
+    let pid: Int32?
+    let httpPort: Int?
+    let httpsPort: Int?
+    let csrfToken: String?
+    let lsVersion: String?
+}
+
 public struct LocalProcessInspector: LocalProcessInspecting {
     private let runner: any SubprocessRunning
+    private let daemonDirectoryURL: URL
 
-    public init(runner: any SubprocessRunning) {
+    public init(
+        runner: any SubprocessRunning,
+        daemonDirectoryURL: URL? = nil
+    ) {
         self.runner = runner
+        self.daemonDirectoryURL = daemonDirectoryURL ?? URL(fileURLWithPath: NSHomeDirectory())
+            .appendingPathComponent(".gemini/antigravity/daemon", isDirectory: true)
     }
 
     public func findAntigravityServers() async -> [LocalServerCandidate] {
+        // Priority 1: Zero-subprocess Antigravity 2.0 daemon discovery (~/.gemini/antigravity/daemon/*.json)
+        let daemonCandidates = discoverFromDaemonFiles()
+        if !daemonCandidates.isEmpty {
+            return daemonCandidates
+        }
+
+        // Priority 2: Fallback ps + lsof scan for Antigravity 1.x / IDE
+        return await discoverFromProcessTable()
+    }
+
+    private func discoverFromDaemonFiles() -> [LocalServerCandidate] {
+        let fm = FileManager.default
+        guard let files = try? fm.contentsOfDirectory(
+            at: daemonDirectoryURL,
+            includingPropertiesForKeys: [.contentModificationDateKey],
+            options: [.skipsHiddenFiles]
+        ) else {
+            return []
+        }
+
+        let jsonFiles = files
+            .filter { $0.pathExtension.lowercased() == "json" }
+            .sorted { lhs, rhs in
+                let lDate = (try? lhs.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+                let rDate = (try? rhs.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+                return lDate > rDate
+            }
+
+        var candidates: [LocalServerCandidate] = []
+        for file in jsonFiles {
+            guard let data = try? Data(contentsOf: file),
+                  let dto = try? JSONDecoder().decode(AntigravityDaemonFileDTO.self, from: data),
+                  let pid = dto.pid else {
+                continue
+            }
+
+            // Verify PID is still alive (kill(pid, 0) == 0 or EPERM) so stale daemon files trigger .hostOffline
+            if kill(pid, 0) != 0 && errno == ESRCH {
+                continue
+            }
+
+            var ports: [Int] = []
+            if let httpPort = dto.httpPort { ports.append(httpPort) }
+            if let httpsPort = dto.httpsPort, !ports.contains(httpsPort) { ports.append(httpsPort) }
+            guard !ports.isEmpty else { continue }
+
+            candidates.append(
+                LocalServerCandidate(
+                    pid: pid,
+                    ports: ports,
+                    csrfToken: dto.csrfToken,
+                    commandPath: "daemon/\(file.lastPathComponent)"
+                )
+            )
+        }
+        return candidates
+    }
+
+    private func discoverFromProcessTable() async -> [LocalServerCandidate] {
         let uid = String(getuid())
         guard let psResult = try? await runner.run(
             executablePath: "/bin/ps",

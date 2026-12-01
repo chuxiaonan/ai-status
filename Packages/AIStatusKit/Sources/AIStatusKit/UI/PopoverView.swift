@@ -14,14 +14,14 @@ public struct PopoverView: View {
             VStack(spacing: 0) {
                 headerBar(now: timeline.date)
                 Divider()
-                ScrollView {
-                    VStack(spacing: 10) {
-                        if store.settings.enabledProviders.isEmpty {
-                            Text("未启用任何数据源，请在设置中勾选。")
-                                .font(.system(size: 12))
-                                .foregroundStyle(.secondary)
-                                .padding(.vertical, 24)
-                        } else {
+                Group {
+                    if store.settings.enabledProviders.isEmpty {
+                        Text("未启用任何数据源，请在设置中勾选。")
+                            .font(.system(size: 12))
+                            .foregroundStyle(.secondary)
+                            .padding(.vertical, 24)
+                    } else {
+                        VStack(spacing: 10) {
                             ForEach(store.settings.enabledProviders) { pid in
                                 ProviderCardView(
                                     store: store,
@@ -35,10 +35,10 @@ public struct PopoverView: View {
                                 )
                             }
                         }
+                        .padding(12)
                     }
-                    .padding(12)
                 }
-                .frame(maxHeight: 480)
+                .fixedSize(horizontal: false, vertical: true)
 
                 Divider()
                 footerBar

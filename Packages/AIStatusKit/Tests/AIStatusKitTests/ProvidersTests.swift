@@ -149,6 +149,27 @@ struct ProvidersTests {
         }
     }
 
+    @Test("Antigravity: discovers live daemon json file with ports and csrfToken")
+    func antigravityDaemonDiscovery() async throws {
+        let tmpDir = FileManager.default.temporaryDirectory.appendingPathComponent("agy-daemon-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: tmpDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tmpDir) }
+
+        let currentPID = getpid()
+        let daemonJSON = #"{"pid": \#(currentPID), "httpPort": 49179, "httpsPort": 49178, "lsVersion": "2.36.0", "csrfToken": "demo-csrf"}"#
+        try daemonJSON.write(to: tmpDir.appendingPathComponent("hub_49179.json"), atomically: true, encoding: .utf8)
+
+        let inspector = LocalProcessInspector(
+            runner: StubSubprocessRunner(output: SubprocessResult(exitCode: 1, stdout: "", stderr: "", timedOut: false)),
+            daemonDirectoryURL: tmpDir
+        )
+        let servers = await inspector.findAntigravityServers()
+        #expect(servers.count == 1)
+        #expect(servers.first?.pid == currentPID)
+        #expect(servers.first?.ports == [49179, 49178])
+        #expect(servers.first?.csrfToken == "demo-csrf")
+    }
+
     // MARK: - Grok Bot (3+ cases)
     @Test("Grok Bot: parses usage ledger fixture with weekly pool and auxiliary credits")
     func grokBotNormalLedger() async throws {
