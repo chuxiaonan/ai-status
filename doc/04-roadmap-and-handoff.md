@@ -20,6 +20,20 @@ flowchart LR
   1. 在装有 **Codex**、**Antigravity** 与 **Grok Bot** 的开发机上，手动执行一次只读探测验证（测试 `codex app-server` 的 `account/rateLimits/read` 返回体、Antigravity 本地 `RetrieveUserQuotaSummary` / `GetUserStatus` 返回体、以及 Grok Bot 状态输出）。
   2. 将实测 JSON 彻底抹除个人 Token / 邮箱 / 账号 ID 后，保存为标准测试样本（准备放入 `Packages/AIStatusKit/Tests/AIStatusKitTests/Fixtures/`）。
   3. 初始化 `Packages/AIStatusKit/Package.swift`（Swift 6，macOS 15.0+）与 `App/AIStatus.xcodeproj`（配置 `LSUIElement = YES` 与 `app-sandbox = false`）。
+- **M0 本机只读探测核验清单（可直接复制到终端执行采样）**：
+  - **OpenAI Codex**：
+    1. 检查 CLI 路径与版本：`which codex && codex --version`
+    2. 确认只读登录态存在：`ls -la "${CODEX_HOME:-$HOME/.codex}/auth.json"`（仅检查存在与 `auth_mode`，**严禁打印 Token 明文**）
+    3. 通过短生命周期 `codex app-server` 发送 `initialize` + `account/rateLimits/read` 记录返回 JSON 结构（核对 `primary` / `secondary` 窗口字段及单次冷启动耗时）。
+  - **Google Antigravity**：
+    1. 查找当前用户活跃语言服务 PID 与启动参数：`ps -u "$(id -u)" -o pid=,args= | grep language_server`
+    2. 查找监听回环端口：`lsof -a -p <PID> -iTCP -sTCP:LISTEN -n -P`
+    3. 发送只读 Connect-RPC 探测：`RetrieveUserQuotaSummary`（若不可用则测 `GetUserStatus`），核对 `http` / `https` 协议、CSRF Header 名称及模型池字段名。
+  - **Grok Bot**：
+    1. 检查 CLI 与桌面端状态目录：`which grokbot || true`、`ls -la "$HOME/Library/Application Support/Grok Bot/"`
+    2. 运行只读状态命令（如 `grokbot status` / 检查 `~/.grokbot-usage/latest.json`）确认实际可用的采集通道；若 `sand-secrets.json` 为加密文件则记录结论并锁定 CLI / Keychain 通道。
+  - **脱敏入库要求**：采样得到的 JSON 必须抹除所有 JWT / Token / 邮箱 / Account ID / 用户名后，方可保存为 `Fixtures/*.json` 提交入 Git。
+
 - **验收标准（Exit Criteria）**：
   - [ ] 三款工具的真实返回字段已在样本中 100% 确认（若某字段与 `doc/03` 预期存在出入，已先行更新文档并与项目负责人确认）。
   - [ ] `swift test --package-path Packages/AIStatusKit` 与 Xcode `⌘B` 均零警告通过。
@@ -35,8 +49,8 @@ flowchart LR
   2. 实现功能完备的 `MockQuotaProvider`（内置正常充裕、低余量琥珀预警、耗尽红警、Antigravity 离线缓存、未登录五种可切换场景）。
   3. 完成 `StatusBarLabelRenderer`（菜单栏聚焦 / 纯图标 / 多指标并排三模式渲染）与 `PopoverView`、`ProviderCardView`。
 - **验收标准（Exit Criteria）**：
-  - [ ] 单元测试覆盖率覆盖所有边界计算（`0%`、`100%`、负数截断、跨重置时间点推算、紧缺度排序平局裁决）。
-  - [ ] 在深色与浅色系统外观下，三种菜单栏显示模式一键秒切无延迟、数字变化零抖动、彩色预警圆点在非模板模式下正常显色。
+  - [ ] 单元测试覆盖率覆盖所有边界计算（`0%`、`0.4% -> <1%`、`10.4%` 连续区间归类、`100%`、负数截断、跨重置时间点推算、紧缺度排序平局裁决、5 分钟桶通知去重防抖）。
+  - [ ] 在深色与浅色系统外观及切换壁纸时，三种菜单栏显示模式（含冷启动/全离线占位态）一键秒切无延迟、数字变化零抖动、非模板彩色预警图清晰可读。
 
 ---
 
@@ -60,7 +74,7 @@ flowchart LR
 
 - **工作内容**：
   1. 接入 `SMAppService.mainApp` 开机自启开关。
-  2. 接入 `NSWorkspace` 睡眠/唤醒监听与指数退避调度。
+  2. 接入 `NSWorkspace` 睡眠/唤醒监听、`Network.NWPathMonitor` 断网暂停/联网补刷与指数退避调度。
   3. 接入 `UNUserNotificationCenter` 低余量去重通知引擎。
   4. 编写 `scripts/build-release.sh` 一键构建 Release `.app` 归档脚本，并执行常驻内存/CPU 验证。
 - **验收标准（Exit Criteria）**：

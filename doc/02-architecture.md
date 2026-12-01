@@ -82,7 +82,7 @@ flowchart TD
 | `resetsAt` | `Date?` | 当前窗口下次满血重置的绝对时间点（UTC 存储，展示时转本地时区） |
 | `windowDuration` | `TimeInterval?` | 周期总跨度（如 `5 * 3600` 秒或 `7 * 86400` 秒），用于计算消耗速率 `PaceStatus` |
 | `isPrimary` | `Bool` | 是否为卡片主展示项（默认展开展示；非主项支持折叠收纳） |
-| `urgency` | `UrgencyLevel` | 计算属性：`>30%` 为 `.normal`，`11~30%` 为 `.caution`，`1~10%` 为 `.critical`，`0%` 为 `.exhausted` |
+| `urgency` | `UrgencyLevel` | 计算属性（连续区间）：`== 0` 为 `.exhausted`，`(0, 10]` 为 `.critical`，`(10, 30]` 为 `.caution`，`(30, 100]` 为 `.normal` |
 
 ### 2.3 `AuxiliaryCreditInfo`（附加余额/额度副信息）
 针对像 Grok Bot 这类除周期百分比池外还带有附加 Credits 或按需账单上限的场景：
@@ -107,7 +107,37 @@ flowchart TD
 
 ---
 
-## 3. 并发刷新与容错数据流（Incremental & Stale-While-Revalidate）
+## 3. 应用标识符、配置项与本地存储契约（Identifiers & Persistence）
+
+为确保项目移交后不同环境与版本之间不发生配置冲突或旧缓存崩溃，统一冻结以下标识与存储规范：
+
+### 3.1 系统与存储标识符
+| 项目 | 标准取值 | 说明 |
+| :--- | :--- | :--- |
+| **Bundle Identifier** | `com.aistatus.app` | Debug / Release 一致（或 Debug 附加 `.dev` 隔离） |
+| **OSLog Subsystem** | `com.aistatus.app` | 分类 `category`：`coordinator`、`codex`、`antigravity`、`grokbot`、`infra`、`ui` |
+| **Keychain Service** | `com.aistatus.credentials` | `kSecAttrAccount` 为 `<providerID>.overrideToken` |
+| **快照缓存路径** | `~/Library/Application Support/AIStatus/snapshots.json` | 原子写入（`.atomic`），文件 POSIX 权限强制 `0600` |
+
+### 3.2 快照缓存文件 Schema 版本治理
+`snapshots.json` 顶层必须封装 `schemaVersion: Int`（初始值 `1`）与 `snapshots: [ProviderID: ProviderSnapshot]`：
+- 读取缓存时若 `schemaVersion` 不匹配或 JSON 解码失败，**严禁崩溃**，应记录 `.warning` 日志、丢弃旧缓存文件并立即触发一次全量探测重建缓存。
+
+### 3.3 用户偏好设置契约（`UserDefaults` / `@AppStorage`）
+| Key 命名 | 类型 | 默认值 | 说明 |
+| :--- | :--- | :--- | :--- |
+| `aistatus.menuBarMode` | `String` | `"smartFocus"` | `"smartFocus"` / `"iconOnly"` / `"compactMulti"` |
+| `aistatus.showShortCodeInFocus` | `Bool` | `true` | 智能聚焦模式下是否显示 `Cdx`/`AGY`/`Grk` |
+| `aistatus.refreshIntervalSeconds` | `Int` | `180` | 允许值：`60` / `180` / `300` / `900`（硬下限 `>= 30`） |
+| `aistatus.enabledProviders` | `[String]` | `["codex", "antigravity", "grokBot"]` | 兼顾启用状态与卡片/并排栏显示顺序 |
+| `aistatus.notifyBelow20` | `Bool` | `true` | 余量跌破 20% 预警开关 |
+| `aistatus.notifyBelow5` | `Bool` | `true` | 余量跌破 5% / 耗尽紧急提醒开关 |
+| `aistatus.notifyOnReset` | `Bool` | `false` | 耗尽周期回满恢复通知开关 |
+| `aistatus.customBinaryPaths` | `[String: String]` | `[:]` | 各 Provider 可选手动指定 CLI 路径（非敏感） |
+
+---
+
+## 4. 并发刷新与容错数据流（Incremental & Stale-While-Revalidate）
 
 为保证打开应用瞬间「零白屏等待」，且单个慢速工具（如冷启动 CLI 子进程耗时 `600ms`）绝不拖慢本地快速工具（如本地 HTTP `15ms` 返回），`QuotaCoordinator` 采用**流式增量并发更新**：
 
@@ -146,7 +176,7 @@ sequenceDiagram
 
 ---
 
-## 4. 核心架构决策记录（Architecture Decision Records）
+## 5. 核心架构决策记录（Architecture Decision Records）
 
 ### ADR-001：采用 macOS 15.0+ 原生 Swift 6 + SwiftUI 技术栈
 - **背景**：项目仅运行于 macOS，需常驻菜单栏且可能转交他人与 AI 编程助手协作维护。
@@ -171,9 +201,12 @@ sequenceDiagram
 - **背景**：SwiftUI 原生 `MenuBarExtra` 的 `label` 闭包默认会将内部视图强制作为单色模板图像（Template Image）渲染，导致低余量时的琥珀黄/珊瑚红色圆点或微型彩色进度条在菜单栏中丢失颜色变为黑白。
 - **决策**：
   - 下拉弹窗继续使用 `MenuBarExtra(..., style: .window)` 以获得原生系统级窗口管理与 SwiftUI 响应式体验。
-  - 菜单栏顶部 Label 通过独立封装的 `StatusBarLabelRenderer`（使用 `@MainActor ImageRenderer` 按当前屏幕 `displayScale = 2.0` 离屏渲染为 `NSImage`）输出：
+  - 菜单栏顶部 Label 通过独立封装的 `StatusBarLabelRenderer`（使用 `@MainActor ImageRenderer` 结合当前屏幕 `scale` 离屏渲染为 `NSImage`）输出：
     - 当全局处于 `normal` 健康态时，标记 `nsImage.isTemplate = true`，完美跟随 macOS 深浅壁纸自动反色；
     - 当进入 `caution / critical / exhausted` 预警态或「多指标彩色并排模式」时，标记 `nsImage.isTemplate = false`，精准呈现琥珀黄与珊瑚红预警色。
+  - **深浅外观与窗口焦点防坑约束**：
+    - 非模板位图（`isTemplate = false`）不会被系统自动反色，因此 `StatusBarLabelRenderer` 必须监听系统 `effectiveAppearance`（Light / Dark）变化并重新渲染，确保浅色壁纸下使用深色字、深色壁纸下使用浅色字，始终满足高对比度。
+    - 由于应用配置了 `LSUIElement = YES`，从 Popover 内点击打开 `Settings` 窗口时，必须显式调用 `NSApp.activate()` 激活应用前台焦点并关闭 Popover，防止设置窗口被压在其他应用窗口之后。
   - **演进退路**：由于 UI 视图与菜单栏挂载点解耦，若未来需要实现「左键弹面板、右键弹快捷菜单」等高级交互，只需在 `App/` 壳层替换为 `NSStatusItem + NSPopover`，`AIStatusKit` 内 99% 代码无需变动。
 
 ### ADR-005：宿主离线优雅降级（Stale-While-Revalidate + 重置时间推算）

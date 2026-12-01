@@ -35,7 +35,8 @@
   Antigravity 运行时会在本机回环地址（`127.0.0.1`）动态端口启动后台语言服务进程（如 `language_server_macos*`）。探测步骤如下：
   1. 仅枚举**当前登录用户（`$UID`）**名下的进程列表，匹配包含 Antigravity `language_server` 特征的进程 PID 及其启动参数，提取 `--csrf_token <token>`（若存在）。
   2. 查询该 PID 当前处于 `LISTEN` 状态的本地 IPv4 回环端口 `127.0.0.1:<port>`。
-  3. 缓存 `(pid, port, csrfToken)` 元组：下次轮询时若该 PID 仍存活且快速请求成功，直接复用端口，免去每次扫描开销；仅当连接被拒绝时重新执行端口发现。
+  3. **多实例消歧策略**：当用户同时打开多个 Antigravity IDE 窗口或并行运行 IDE 与 Antigravity 2.0 桌面端时，本机可能存在多个候选 `language_server` 进程。按 PID 降序（最新启动优先）依次试探候选回环端口，**取首个成功返回配额响应的实例**并缓存其 `(pid, port, csrfToken)`；若某版本本地服务监听自签名 loopback HTTPS（需在 M0 实测确认），仅对 `127.0.0.1` 回环连接放行局部证书校验，严禁全局禁用 TLS 校验证书。
+  4. 缓存 `(pid, port, csrfToken)` 元组：下次轮询时若该 PID 仍存活且快速请求成功，直接复用端口，免去每次扫描开销；仅当连接被拒绝时重新执行端口发现。
 - **核心采集链路（Local Connect-RPC over HTTP+JSON）**：
   - **首选端点**：
     `POST http://127.0.0.1:<port>/exa.language_server_pb.LanguageServerService/RetrieveUserQuotaSummary`
@@ -66,6 +67,7 @@
      检查 `~/Library/Application Support/Grok Bot/` 下的运行态与会话配置（如 `desktop-status.json` 及桌面端只读会话状态），提取当前计划档位、每周共享池消耗率与重置周期。
 - **严格安全边界**：
   - 对 `~/Library/Application Support/Grok Bot/` 目录内任何文件**只读不写**，绝不修改桌面端加密路由或会话文件。
+  - 若 M0 实机核验发现 `sand-secrets.json` 采用桌面端私有加密机制而无法直接只读解析，**严禁尝试逆向破解密钥**，直接将「`grokbot` CLI 只读状态 / Keychain 手动凭证」锁定为唯一正式采集链路。
   - 若会话过期返回 `401 Unauthorized`，提示用户在 Grok Bot 桌面端或通过 `grokbot login` 刷新登录态。
 
 ---
@@ -123,20 +125,23 @@ $$\text{usedRatio} = 1 - \frac{\text{remainingPercent}}{100}$$
 
 1. **常规后台轮询**：默认每 `180 秒`（3 分钟，用户可设 1 / 3 / 5 / 15 分钟）触发一次，附带 `±5 秒` 随机抖动。
 2. **面板展开即时刷新**：用户点击菜单栏打开 Popover 时，若距上次成功刷新超过 `30 秒`，立即触发后台静默刷新。
-3. **系统休眠与网络切换联动**：
+3. **系统休眠与网络连通性联动（`NWPathMonitor`）**：
    - 收到 `NSWorkspace.screensDidSleepNotification` / `willSleepNotification`：立即暂停轮询计时器，零功耗休眠。
    - 收到 `NSWorkspace.didWakeNotification`：延迟 `2 秒`（等待 Wi-Fi 恢复连接）后自动触发一次全局刷新。
+   - 接入原生 `Network.NWPathMonitor` 监听网络状态：当处于无网络态（`.unsatisfied`）时，**跳过依赖外网的探测（Codex / Grok Bot）**避免无意义冷启动子进程与误报超时（Antigravity 本地回环探测仍可按需检测）；当网络恢复 `.satisfied` 后延迟 `2 秒` 防抖自动补刷一次。
 4. **单源指数退避**：若某工具连续探测失败（非「宿主未运行」类的异常错误），对其单独执行退避（跳过 1 -> 2 -> 4 个周期），手动点击刷新按钮或打开面板时立即重置退避计数。
 
 ---
 
 ### 2.5 低余量系统通知幂等去重状态机
 
-为防止菜单栏工具每次轮询都弹出重复通知骚扰用户，`NotificationRuleEngine` 维护轻量状态字典：
-- **去重键（Deduplication Key）**：`"\(providerID).\(meterID).\(Int(resetsAt.timeIntervalSince1970))"`。
+为防止菜单栏工具每次轮询都弹出重复通知骚扰用户（并规避滚动窗口 `resetsAt` 返回时间戳存在 `1~5 秒` 服务端动态抖动的问题），`NotificationRuleEngine` 维护持久化轻量状态字典：
+- **抗抖动周期键（Jitter-Safe Deduplication Key）**：
+  - 当 `resetsAt != nil`：先将时间戳按 **5 分钟（`300 秒`）时间桶向下取整对齐**（`bucket = Int(resetsAt.timeIntervalSince1970) / 300`），且仅当新周期时间相较上次记录推进超过 **`10 分钟（600 秒）`** 时，才认定进入新重置周期，生成键 `"\(providerID).\(meterID).\(bucket)"`。
+  - 当 `resetsAt == nil`（少数不返回精确重置时间的指标）：降级使用固定键 `"\(providerID).\(meterID).no_reset"`，锁定触发状态直到该指标 `remainingPercent` 回升至 **`> 30%`** 时自动解锁。
 - **状态跃迁规则**：
-  - 在**同一个重置周期内**（`resetsAt` 不变）：
+  - 在**同一个重置周期内**：
     - 首次跌破 `20%` → 发送一次「余量预警」通知，记录该周期已触发 `warn20`。
     - 首次跌破 `5%`（若直接从 25% 跌到 3%，只发这一条紧急通知，不连发两条！）→ 发送一次「即将耗尽」通知，记录已触发 `warn5`。
-  - 当进入**下一个新重置周期**（`resetsAt` 推进到未来新时间点，或 `remainingPercent` 回升超过 `80%`）：
+  - 当进入**下一个新重置周期**（新 `resetsAt` 推进超过 10 分钟，或 `remainingPercent` 回升超过 `80%`）：
     - 自动清空旧周期的通知触发标记；若用户在设置中开启了「满血恢复通知」且上一周期曾触发过 `< 5%` 告警，则发送一条温和的「配额已重置恢复」通知。

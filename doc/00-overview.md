@@ -71,6 +71,6 @@
 | **`RemainingPercent`** | 剩余百分比 | 归一化后的可用余量（`0% ~ 100%`），UI 进度条与菜单栏数值的唯一标准口径。 |
 | **`ResetWindow`** | 重置周期窗口 | 包含下次重置绝对时间 `resetsAt: Date` 与周期总时长 `duration: TimeInterval?`（如 5 小时或 7 天）。 |
 | **`PaceStatus`** | 消耗速率状态 | 对比「窗口已流逝时间比例」与「已消耗额度比例」，判断当前消耗是 `充裕`、`均衡` 还是 `偏快（预计提前耗尽）`。 |
-| **`UrgencyLevel`** | 紧缺告警等级 | 依据剩余量计算的四级健康态：`normal (>30%)`、`caution (11%~30%)`、`critical (1%~10%)`、`exhausted (0%)`。 |
+| **`UrgencyLevel`** | 紧缺告警等级 | 依据连续区间计算的四级健康态：`normal (30%, 100%]`、`caution (10%, 30%]`、`critical (0%, 10%]`、`exhausted (== 0%)`。 |
 | **`BottleneckMeter`** | 全局瓶颈指标 | 所有已启用且在线的 `Provider` 中，当前紧缺程度最高的那一个 `QuotaMeter`，驱动默认菜单栏展示。 |
 | **`FreshnessState`** | 数据新鲜度状态 | 区分 `live`（实时在线）、`cachedOffline`（宿主未运行，展示本地缓存快照）、`authRequired`（未登录/凭证失效）、`error`（采集异常）。 |

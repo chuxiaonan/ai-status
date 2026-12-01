@@ -23,7 +23,7 @@
    - **所有领域模型、协调器、Provider 采集实现、基础设施封装与 SwiftUI 界面组件，必须 100% 放置在 `Packages/AIStatusKit/` 内**。
    - 日常新增、重命名或删除 `.swift` 源文件时，**严禁触碰 `project.pbxproj`**，确保多人及多 AI 并行协作零工程文件冲突，且所有核心逻辑可直接通过 `swift test --package-path Packages/AIStatusKit` 独立测试。
 3. **零外部依赖默认策略（Zero External Dependencies）**
-   - 默认仅使用 Apple 官方系统框架：`Foundation`、`SwiftUI`、`AppKit`、`Security`、`ServiceManagement`、`UserNotifications`、`OSLog`。
+   - 默认仅使用 Apple 官方系统框架：`Foundation`、`SwiftUI`、`AppKit`、`Security`、`ServiceManagement`、`UserNotifications`、`Network`、`OSLog`。
    - **未经项目负责人明确批准，禁止在 `Package.swift` 中引入任何第三方 Swift Package**（如 Alamofire、SwiftyJSON、Sparkle、KeychainAccess 等均可用百行以内现代原生 API 替代）。
 
 ---
@@ -35,6 +35,7 @@
 1. **第三方工具目录严格只读（Strictly Read-Only）**
    - 访问 `~/.codex/`、`~/Library/Application Support/Grok Bot/`、`~/.gemini/` 等外部工具目录时，**仅允许只读打开与解析**。
    - **严禁修改、写入、锁定或删除任何第三方客户端的配置文件、SQLite 数据库或凭证文件**。若需读取可能被宿主客户端写入的 SQLite 文件，必须以 `immutable=1` / 只读模式或拷贝临时快照方式读取，防止锁库。
+   - 若第三方客户端本地文件采用客户端私有加密格式（如桌面端加密路由凭证），**严禁尝试逆向破解密钥**，应直接回退至官方只读 CLI 输出或由用户手动填入 Keychain 的覆盖凭证。
 2. **敏感凭证绝不落明文、绝不进日志**
    - 用户在「设置」中手动填写的任何 Token / API Key / Cookie，**必须且只能存储在 macOS 系统 `Keychain`（`Security.framework`）中**，严禁存入 `UserDefaults`、JSON 配置文件或剪贴板历史。
    - 使用 `os.Logger` 记录日志时，所有涉及 Token、JWT、`csrf_token`、请求头、账户邮箱或原始响应体的字段必须标记 `privacy: .private` 或在入日志前脱敏。
