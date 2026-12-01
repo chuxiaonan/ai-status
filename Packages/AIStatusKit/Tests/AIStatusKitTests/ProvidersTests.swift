@@ -170,7 +170,36 @@ struct ProvidersTests {
         #expect(servers.first?.csrfToken == "demo-csrf")
     }
 
-    // MARK: - Grok Bot (3+ cases)
+    // MARK: - Grok Bot (4 cases)
+    @Test("Grok Bot: reads desktop sand-client-persistence base32 weekly-usage.cache blob")
+    func grokBotDesktopWeeklyUsageCache() async throws {
+        let fixtureData = try loadFixture("grokbot_weekly_usage_cache")
+        let tmpDir = FileManager.default.temporaryDirectory.appendingPathComponent("grok-persist-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: tmpDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tmpDir) }
+
+        // Base32("sand.client.slice.account.demo.weekly-usage.cache")
+        let blobName = "onqw4zbomnwgszlooqxhg3djmnss4ylomnxw63tufzsgk3lpfz3wkzllnr4s25ltmftwkltdmfrwqzi.blob"
+        try fixtureData.write(to: tmpDir.appendingPathComponent(blobName))
+
+        let provider = GrokBotProvider(
+            pathResolver: StubPathResolver(resolved: [:]),
+            runner: StubSubprocessRunner(output: SubprocessResult(exitCode: 1, stdout: "", stderr: "", timedOut: false)),
+            desktopStatusURLOverride: URL(fileURLWithPath: "/nonexistent/desktop-status.json"),
+            persistenceDirURLOverride: tmpDir,
+            usageLedgerURLOverride: URL(fileURLWithPath: "/nonexistent/latest.json")
+        )
+
+        let result = await provider.fetchSnapshot(context: ProviderExecutionContext())
+        guard case .snapshot(let snap) = result else {
+            Issue.record("Expected snapshot, got \(result)")
+            return
+        }
+        #expect(snap.planLabel == "Premium")
+        #expect(abs((snap.meters.first?.remainingPercent ?? 0) - 95.7746) < 0.01)
+        #expect(snap.auxiliaryCredit?.formattedBalance == "$18.50 可用")
+    }
+
     @Test("Grok Bot: parses usage ledger fixture with weekly pool and auxiliary credits")
     func grokBotNormalLedger() async throws {
         let fixtureData = try loadFixture("grokbot_usage_ledger")
@@ -182,6 +211,7 @@ struct ProvidersTests {
             pathResolver: StubPathResolver(resolved: [:]),
             runner: StubSubprocessRunner(output: SubprocessResult(exitCode: 1, stdout: "", stderr: "", timedOut: false)),
             desktopStatusURLOverride: URL(fileURLWithPath: "/nonexistent/desktop-status.json"),
+            persistenceDirURLOverride: URL(fileURLWithPath: "/nonexistent/persist"),
             usageLedgerURLOverride: tmpFile
         )
 
@@ -206,6 +236,7 @@ struct ProvidersTests {
             pathResolver: StubPathResolver(resolved: [:]),
             runner: StubSubprocessRunner(output: SubprocessResult(exitCode: 1, stdout: "", stderr: "", timedOut: false)),
             desktopStatusURLOverride: tmpStatus,
+            persistenceDirURLOverride: URL(fileURLWithPath: "/nonexistent/persist"),
             usageLedgerURLOverride: URL(fileURLWithPath: "/nonexistent/latest.json")
         )
         let result = await provider.fetchSnapshot(context: ProviderExecutionContext())
@@ -222,6 +253,7 @@ struct ProvidersTests {
             pathResolver: StubPathResolver(resolved: [:]),
             runner: StubSubprocessRunner(output: SubprocessResult(exitCode: 1, stdout: "", stderr: "", timedOut: false)),
             desktopStatusURLOverride: URL(fileURLWithPath: "/nonexistent/desktop-status.json"),
+            persistenceDirURLOverride: URL(fileURLWithPath: "/nonexistent/persist"),
             usageLedgerURLOverride: URL(fileURLWithPath: "/nonexistent/latest.json")
         )
         let result = await provider.fetchSnapshot(context: ProviderExecutionContext())

@@ -54,14 +54,14 @@
 ### 1.3 Grok Bot (`GrokBotProvider`)
 
 - **目标监控维度**：Grok Bot 桌面端 / CLI 关联账户的 **每周共享额度池（Weekly Shared Pool）** 剩余百分比、重置倒计时，以及 **附加额度（Additional Credits / On-Demand）** 可用状态。
-- **分层只读探测链路（Tiered Read-Only Probe）**：
+- **分层只读探测链路（Tiered Read-Only Probe，M0 实测已验证）**：
   按以下优先级依次尝试，兼顾零配置便利性与版本演进韧性：
-  1. **优先级 1 — 用户手动覆盖凭证（Keychain Override）**：
-     若用户在设置中配置了手动 Session / API 凭证，直接从 macOS Keychain 读取凭证调用状态查询端点。
-  2. **优先级 2 — 本机 `grokbot` CLI / 用量状态只读调用**：
-     若 `BinaryPathResolver` 检测到本机已安装 `grokbot` CLI（或存在只读用量账本快照如 `~/.grokbot-usage/latest.json`），通过 `SubprocessRunner` 执行只读状态查询命令解析结构化输出（超时 `8 秒`）。
-  3. **优先级 3 — 官方桌面端本地目录只读探测**：
-     检查 `~/Library/Application Support/Grok Bot/` 下的运行态与会话配置（如 `desktop-status.json` 及桌面端只读会话状态），提取当前计划档位、每周共享池消耗率与重置周期。
+  1. **优先级 1 — 官方桌面端只读缓存（`sand-client-persistence/*.weekly-usage.cache`）**：
+     只读扫描 `~/Library/Application Support/Grok Bot/sand-client-persistence/` 下的 Base32 编码文件名，定位后缀为 `.weekly-usage.cache` 的明文 JSON 缓存，直接提取 `percentUsed`、`nextResetMs`、`unifiedPlanName`、`prepaidBalanceCents` 与 `onDemand` 状态（零子进程、零 CLI 依赖、绝不触碰加密的 `sand-secrets.json`）。
+  2. **优先级 2 — 本机 `grokbot-usage-cli` 账本 / `grokbot` CLI 只读调用**：
+     若桌面端尚未生成缓存，依次回退检查 `~/.grokbot-usage/latest.json` 与 `grokbot status --json`。
+  3. **优先级 3 — 桌面端运行态识别（`desktop-status.json`）**：
+     只读检查 `desktop-status.json` 确认登录状态与版本号，在界面和 Doctor 页给出明确刷新提示。
 - **严格安全边界**：
   - 对 `~/Library/Application Support/Grok Bot/` 目录内任何文件**只读不写**，绝不修改桌面端加密路由或会话文件。
   - 若 M0 实机核验发现 `sand-secrets.json` 采用桌面端私有加密机制而无法直接只读解析，**严禁尝试逆向破解密钥**，直接将「`grokbot` CLI 只读状态 / Keychain 手动凭证」锁定为唯一正式采集链路。

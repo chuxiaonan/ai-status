@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 3,
+  "value": {
+    "kind": "present",
+    "selectedTeamId": null,
+    "reading": {
+      "usage": {
+        "percentUsed": 4.225352112676056,
+        "nextResetMs": 1796713725638,
+        "isSandTrial": false,
+        "hasNonZeroIncludedLimit": true,
+        "isTeamSeat": false,
+        "onDemand": null,
+        "prepaidBalanceCents": 1850,
+        "wouldRefuseSend": false,
+        "grokPlanLabel": "Grok Bot Plan",
+        "unifiedPlanName": "Premium",
+        "readForTeamId": null
+      },
+      "readAtMs": 1796136918615
+    },
+    "expiresAtMs": 1796223320198
+  }
+}
