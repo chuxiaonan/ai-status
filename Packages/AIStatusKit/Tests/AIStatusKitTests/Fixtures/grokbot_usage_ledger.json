@@ -1,0 +1,11 @@
+{
+  "plan": "Pro",
+  "weekly": {
+    "usedPercent": 18.0,
+    "resetsAt": "2026-12-07T00:00:00Z"
+  },
+  "credits": {
+    "balanceUSD": 18.50,
+    "onDemandEnabled": true
+  }
+}

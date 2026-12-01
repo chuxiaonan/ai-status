@@ -1,0 +1,48 @@
+{
+  "response": {
+    "groups": [
+      {
+        "displayName": "Gemini 4 Models",
+        "description": "Models within this group: Gemini 4 Neon, Gemini 4 Carbon, Gemini 4 Hydrogen",
+        "buckets": [
+          {
+            "bucketId": "gemini-weekly",
+            "displayName": "Weekly Pool",
+            "description": "You have used some of your weekly limit.",
+            "window": "weekly",
+            "remainingFraction": 0.9874675,
+            "resetTime": "2026-12-08T13:34:31Z"
+          },
+          {
+            "bucketId": "gemini-5h",
+            "displayName": "5h Window",
+            "description": "You have used some of your 5-hour limit.",
+            "window": "5h",
+            "remainingFraction": 0.9664964,
+            "resetTime": "2026-12-01T18:34:31Z"
+          }
+        ]
+      },
+      {
+        "displayName": "Claude Models",
+        "description": "Models within this group: Claude Opus 5.5, Claude Sonnet 5.5",
+        "buckets": [
+          {
+            "bucketId": "3p-weekly",
+            "displayName": "Weekly Pool",
+            "window": "weekly",
+            "remainingFraction": 0.45,
+            "resetTime": "2026-12-07T09:00:00Z"
+          },
+          {
+            "bucketId": "3p-5h",
+            "displayName": "5h Window",
+            "window": "5h",
+            "remainingFraction": 0.18,
+            "resetTime": "2026-12-01T17:30:00Z"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,213 @@
+import Foundation
+import Testing
+@testable import AIStatusKit
+
+private struct StubHTTPClient: HTTPRequesting {
+    let handler: @Sendable (URLRequest) async throws -> HTTPResponseData
+    func send(_ request: URLRequest, allowLoopbackSelfSignedTLS: Bool) async throws -> HTTPResponseData {
+        try await handler(request)
+    }
+}
+
+private struct StubPathResolver: BinaryPathResolving {
+    let resolved: [String: String]
+    func resolve(binaryName: String, customOverridePath: String?) async -> String? {
+        resolved[binaryName]
+    }
+    func hydratedEnvironment(base: [String: String]) async -> [String: String] { base }
+}
+
+private struct StubSubprocessRunner: SubprocessRunning {
+    let output: SubprocessResult
+    func run(executablePath: String, arguments: [String], environment: [String: String]?, stdinData: Data?, timeoutSeconds: TimeInterval) async throws -> SubprocessResult {
+        output
+    }
+}
+
+private struct StubProcessInspector: LocalProcessInspecting {
+    let candidates: [LocalServerCandidate]
+    func findAntigravityServers() async -> [LocalServerCandidate] { candidates }
+}
+
+@Suite("Providers Unit Tests (Codex, Antigravity, GrokBot)")
+struct ProvidersTests {
+    private func loadFixture(_ name: String) throws -> Data {
+        let url = try #require(Bundle.module.url(forResource: name, withExtension: "json", subdirectory: "Fixtures"))
+        return try Data(contentsOf: url)
+    }
+
+    // MARK: - Codex (3+ cases)
+    @Test("Codex: parses real wham/usage fixture into normalized remaining percentages")
+    func codexNormalResponse() async throws {
+        let fixtureData = try loadFixture("codex_wham_usage")
+        let provider = CodexProvider(
+            httpClient: StubHTTPClient { _ in HTTPResponseData(statusCode: 200, body: fixtureData) },
+            pathResolver: StubPathResolver(resolved: [:]),
+            runner: StubSubprocessRunner(output: SubprocessResult(exitCode: 1, stdout: "", stderr: "", timedOut: false)),
+            authFileURLOverride: URL(fileURLWithPath: "/nonexistent/auth.json")
+        )
+
+        let result = await provider.fetchSnapshot(context: ProviderExecutionContext(overrideSecret: "test-token"))
+        guard case .snapshot(let snap) = result else {
+            Issue.record("Expected snapshot, got \(result)")
+            return
+        }
+        #expect(snap.planLabel == "ChatGPT Pro")
+        #expect(snap.meters.count == 2)
+        // secondary_window used 32% -> remaining 68%
+        #expect(snap.meters[0].remainingPercent == 68)
+        // primary_window used 25% -> remaining 75%
+        #expect(snap.meters[1].remainingPercent == 75)
+        #expect(snap.auxiliaryCredit?.formattedBalance == "120.5 credits")
+    }
+
+    @Test("Codex: handles 401 unauthorized gracefully")
+    func codexUnauthorized() async {
+        let provider = CodexProvider(
+            httpClient: StubHTTPClient { _ in HTTPResponseData(statusCode: 401, body: Data()) },
+            pathResolver: StubPathResolver(resolved: [:]),
+            runner: StubSubprocessRunner(output: SubprocessResult(exitCode: 1, stdout: "", stderr: "", timedOut: false)),
+            authFileURLOverride: URL(fileURLWithPath: "/nonexistent/auth.json")
+        )
+        let result = await provider.fetchSnapshot(context: ProviderExecutionContext(overrideSecret: "expired"))
+        if case .authRequired = result {
+            #expect(true)
+        } else {
+            Issue.record("Expected authRequired, got \(result)")
+        }
+    }
+
+    @Test("Codex: returns authRequired when auth.json and CLI are absent")
+    func codexUnauthenticated() async {
+        let provider = CodexProvider(
+            httpClient: StubHTTPClient { _ in HTTPResponseData(statusCode: 200, body: Data()) },
+            pathResolver: StubPathResolver(resolved: [:]),
+            runner: StubSubprocessRunner(output: SubprocessResult(exitCode: 1, stdout: "", stderr: "", timedOut: false)),
+            authFileURLOverride: URL(fileURLWithPath: "/nonexistent/auth.json")
+        )
+        let result = await provider.fetchSnapshot(context: ProviderExecutionContext(overrideSecret: nil))
+        if case .authRequired = result {
+            #expect(true)
+        } else {
+            Issue.record("Expected authRequired, got \(result)")
+        }
+    }
+
+    // MARK: - Antigravity (3+ cases)
+    @Test("Antigravity: parses real RetrieveUserQuotaSummary fixture and sorts tightest pools first")
+    func antigravityNormalResponse() async throws {
+        let fixtureData = try loadFixture("antigravity_quota_summary")
+        let inspector = StubProcessInspector(candidates: [
+            LocalServerCandidate(pid: 1415, ports: [49179], csrfToken: "csrf-stub", commandPath: "language_server")
+        ])
+        let provider = AntigravityProvider(
+            httpClient: StubHTTPClient { _ in HTTPResponseData(statusCode: 200, body: fixtureData) },
+            processInspector: inspector
+        )
+
+        let result = await provider.fetchSnapshot(context: ProviderExecutionContext(environment: [:]))
+        guard case .snapshot(let snap) = result else {
+            Issue.record("Expected snapshot, got \(result)")
+            return
+        }
+        #expect(snap.meters.count == 4)
+        // Lowest bucket is 3p-5h (18%) -> sorted first and primary
+        #expect(snap.meters[0].id == "agy.3p-5h")
+        #expect(snap.meters[0].remainingPercent == 18.0)
+        #expect(snap.meters[0].isPrimary == true)
+        #expect(snap.meters[2].isPrimary == false)
+    }
+
+    @Test("Antigravity: returns hostOffline when IDE/App is closed")
+    func antigravityOffline() async {
+        let provider = AntigravityProvider(
+            httpClient: StubHTTPClient { _ in HTTPResponseData(statusCode: 200, body: Data()) },
+            processInspector: StubProcessInspector(candidates: [])
+        )
+        let result = await provider.fetchSnapshot(context: ProviderExecutionContext(environment: [:]))
+        if case .hostOffline = result {
+            #expect(true)
+        } else {
+            Issue.record("Expected hostOffline, got \(result)")
+        }
+    }
+
+    @Test("Antigravity: returns authRequired when language server responds 401 missing CSRF")
+    func antigravityMissingCsrf() async {
+        let inspector = StubProcessInspector(candidates: [
+            LocalServerCandidate(pid: 1415, ports: [49179], csrfToken: nil, commandPath: "language_server")
+        ])
+        let provider = AntigravityProvider(
+            httpClient: StubHTTPClient { _ in HTTPResponseData(statusCode: 401, body: Data()) },
+            processInspector: inspector
+        )
+        let result = await provider.fetchSnapshot(context: ProviderExecutionContext(environment: [:]))
+        if case .authRequired = result {
+            #expect(true)
+        } else {
+            Issue.record("Expected authRequired, got \(result)")
+        }
+    }
+
+    // MARK: - Grok Bot (3+ cases)
+    @Test("Grok Bot: parses usage ledger fixture with weekly pool and auxiliary credits")
+    func grokBotNormalLedger() async throws {
+        let fixtureData = try loadFixture("grokbot_usage_ledger")
+        let tmpFile = FileManager.default.temporaryDirectory.appendingPathComponent("grok-ledger-\(UUID().uuidString).json")
+        try fixtureData.write(to: tmpFile)
+        defer { try? FileManager.default.removeItem(at: tmpFile) }
+
+        let provider = GrokBotProvider(
+            pathResolver: StubPathResolver(resolved: [:]),
+            runner: StubSubprocessRunner(output: SubprocessResult(exitCode: 1, stdout: "", stderr: "", timedOut: false)),
+            desktopStatusURLOverride: URL(fileURLWithPath: "/nonexistent/desktop-status.json"),
+            usageLedgerURLOverride: tmpFile
+        )
+
+        let result = await provider.fetchSnapshot(context: ProviderExecutionContext())
+        guard case .snapshot(let snap) = result else {
+            Issue.record("Expected snapshot, got \(result)")
+            return
+        }
+        #expect(snap.planLabel == "Pro")
+        #expect(snap.meters.first?.remainingPercent == 82.0)
+        #expect(snap.auxiliaryCredit?.formattedBalance == "$18.50 可用")
+        #expect(snap.auxiliaryCredit?.isOnDemandEnabled == true)
+    }
+
+    @Test("Grok Bot: reports honest authRequired when desktop app is signed in without CLI ledger")
+    func grokBotDesktopSignedInOnly() async throws {
+        let tmpStatus = FileManager.default.temporaryDirectory.appendingPathComponent("grok-status-\(UUID().uuidString).json")
+        try #"{"version":1,"pid":44492,"appVersion":"1.4.0","signedIn":true}"#.write(to: tmpStatus, atomically: true, encoding: .utf8)
+        defer { try? FileManager.default.removeItem(at: tmpStatus) }
+
+        let provider = GrokBotProvider(
+            pathResolver: StubPathResolver(resolved: [:]),
+            runner: StubSubprocessRunner(output: SubprocessResult(exitCode: 1, stdout: "", stderr: "", timedOut: false)),
+            desktopStatusURLOverride: tmpStatus,
+            usageLedgerURLOverride: URL(fileURLWithPath: "/nonexistent/latest.json")
+        )
+        let result = await provider.fetchSnapshot(context: ProviderExecutionContext())
+        if case .authRequired(let hint) = result {
+            #expect(hint.contains("v1.4.0"))
+        } else {
+            Issue.record("Expected authRequired, got \(result)")
+        }
+    }
+
+    @Test("Grok Bot: returns hostOffline when neither CLI nor desktop app exists")
+    func grokBotOffline() async {
+        let provider = GrokBotProvider(
+            pathResolver: StubPathResolver(resolved: [:]),
+            runner: StubSubprocessRunner(output: SubprocessResult(exitCode: 1, stdout: "", stderr: "", timedOut: false)),
+            desktopStatusURLOverride: URL(fileURLWithPath: "/nonexistent/desktop-status.json"),
+            usageLedgerURLOverride: URL(fileURLWithPath: "/nonexistent/latest.json")
+        )
+        let result = await provider.fetchSnapshot(context: ProviderExecutionContext())
+        if case .hostOffline = result {
+            #expect(true)
+        } else {
+            Issue.record("Expected hostOffline, got \(result)")
+        }
+    }
+}

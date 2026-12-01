@@ -6,9 +6,18 @@
 
 ## 当前项目状态
 
-> **阶段：`Design Frozen / 待进入 M0-M1 研发`**
-> 本仓库已完成产品交互设计、系统架构设计、数据源协议梳理与工程约束初始化，**尚未开始编写业务代码**。
-> 接手开发的工程师或 AI 编程助手在动手建工程或写代码前，**必须按顺序阅读下方文档与约束文件**。
+> **阶段：`MVP 已实现（M0 ~ M3 闭环，Swift 6 单元测试全绿）`**
+> 本仓库已完成全套设计文档、`Packages/AIStatusKit` 核心库、三大数据源适配器、三模式菜单栏 UI 及一键构建脚本。
+>
+> **快速运行测试与打包 `.app`（仅需 macOS CommandLineTools 或 Xcode）**：
+> ```bash
+> # 运行 Swift 6 单元测试
+> swift test --package-path Packages/AIStatusKit
+>
+> # 构建 Release 版菜单栏应用 dist/AIStatus.app
+> ./scripts/build-app.sh
+> open dist/AIStatus.app
+> ```
 
 ---
 

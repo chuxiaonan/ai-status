@@ -1,0 +1,28 @@
+{
+  "user_id": "user-redacted",
+  "account_id": "account-redacted",
+  "email": "redacted@example.com",
+  "plan_type": "pro",
+  "rate_limit": {
+    "allowed": true,
+    "limit_reached": false,
+    "primary_window": {
+      "used_percent": 25,
+      "limit_window_seconds": 604800,
+      "reset_after_seconds": 530192,
+      "reset_at": 1796663087
+    },
+    "secondary_window": {
+      "used_percent": 32,
+      "limit_window_seconds": 18000,
+      "reset_after_seconds": 8040,
+      "reset_at": 1796141000
+    }
+  },
+  "credits": {
+    "has_credits": true,
+    "unlimited": false,
+    "overage_limit_reached": false,
+    "balance": "120.50"
+  }
+}

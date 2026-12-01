@@ -15,13 +15,10 @@
 - **前置登录态探测（只读）**：
   1. 检查环境变量 `$CODEX_HOME/auth.json` 或默认路径 `~/.codex/auth.json` 是否存在且可读（或检查本机 `codex` CLI 登录态）。
   2. 注意：**不需要自行解密或消费刷新 Token**（避免与正在运行的 Codex 会话争抢 Refresh Token 导致客户端掉线！），而是直接复用官方 CLI 内置的本地服务接口。
-- **核心采集链路（`codex app-server` Local JSON-RPC）**：
-  1. 通过 `BinaryPathResolver` 定位本机 `codex` 可执行文件。
-  2. 通过 `SubprocessRunner` 启动短生命周期子进程：`codex app-server`（基于 `stdin` / `stdout` 行分隔 JSON-RPC 通信，超时上限 `8 秒`）。
-  3. 发送标准 `initialize` 请求完成本地握手后，发送只读限额查询请求：`account/rateLimits/read`。
-  4. 解析响应中的主窗口（`primary`，通常对应每周限额）与次窗口（`secondary`，通常对应 5 小时 / 300 分钟限额）的使用百分比与 `resets_at` 时间戳。
-  5. **口径归一化**：将已消耗比例转换为剩余比例 `remainingPercent = min(100, max(0, 100 - usedPercent))`。
-  6. **干净退出**：拿到结果后立即关闭子进程 `stdin` 并等待退出；若 `500ms` 内未退出则发送 `SIGTERM` → `SIGKILL`，绝不残留后台 `codex` 进程。
+- **核心采集链路（M0 实测已验证：零子进程直连为主，`codex app-server` 为备选）**：
+  1. **首选零子进程直连**：只读读取 `~/.codex/auth.json` 中的 `tokens.access_token` 与 `tokens.account_id`（或 Keychain 手动覆盖凭证），调用只读接口 `GET https://chatgpt.com/backend-api/wham/usage`，直接解析 `plan_type`、`rate_limit.primary_window`（每周限额）、`rate_limit.secondary_window`（5 小时窗口）与 `credits` 附加额度，无子进程冷启动开销。
+  2. **备选 CLI 通道**：若直连返回 `401` 且本机安装了 `codex` CLI，通过 `SubprocessRunner` 启动短生命周期 `codex app-server` 发送 `initialize` + `account/rateLimits/read` 回退探测，拿到结果后立即终止子进程。
+  3. **口径归一化**：将已消耗比例转换为剩余比例 `remainingPercent = min(100, max(0, 100 - usedPercent))`。
 - **异常与兜底处理**：
   - 若找不到 `codex` 可执行文件 → 返回引导态 `未找到 codex 命令，请在设置中指定路径`。
   - 若返回未认证错误 → 返回 `.authRequired("请在终端运行 codex login 完成登录")`。
