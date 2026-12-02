@@ -98,7 +98,7 @@ struct ProvidersTests {
     func antigravityNormalResponse() async throws {
         let fixtureData = try loadFixture("antigravity_quota_summary")
         let inspector = StubProcessInspector(candidates: [
-            LocalServerCandidate(pid: 1415, ports: [49179], csrfToken: "csrf-stub", commandPath: "language_server")
+            LocalServerCandidate(pid: 10001, ports: [18080], csrfToken: "csrf-stub", commandPath: "language_server")
         ])
         let provider = AntigravityProvider(
             httpClient: StubHTTPClient { _ in HTTPResponseData(statusCode: 200, body: fixtureData) },
@@ -135,7 +135,7 @@ struct ProvidersTests {
     @Test("Antigravity: returns authRequired when language server responds 401 missing CSRF")
     func antigravityMissingCsrf() async {
         let inspector = StubProcessInspector(candidates: [
-            LocalServerCandidate(pid: 1415, ports: [49179], csrfToken: nil, commandPath: "language_server")
+            LocalServerCandidate(pid: 10001, ports: [18080], csrfToken: nil, commandPath: "language_server")
         ])
         let provider = AntigravityProvider(
             httpClient: StubHTTPClient { _ in HTTPResponseData(statusCode: 401, body: Data()) },
@@ -156,8 +156,8 @@ struct ProvidersTests {
         defer { try? FileManager.default.removeItem(at: tmpDir) }
 
         let currentPID = getpid()
-        let daemonJSON = #"{"pid": \#(currentPID), "httpPort": 49179, "httpsPort": 49178, "lsVersion": "2.36.0", "csrfToken": "demo-csrf"}"#
-        try daemonJSON.write(to: tmpDir.appendingPathComponent("hub_49179.json"), atomically: true, encoding: .utf8)
+        let daemonJSON = #"{"pid": \#(currentPID), "httpPort": 18080, "httpsPort": 18081, "lsVersion": "2.36.0", "csrfToken": "demo-csrf"}"#
+        try daemonJSON.write(to: tmpDir.appendingPathComponent("hub_18080.json"), atomically: true, encoding: .utf8)
 
         let inspector = LocalProcessInspector(
             runner: StubSubprocessRunner(output: SubprocessResult(exitCode: 1, stdout: "", stderr: "", timedOut: false)),
@@ -166,7 +166,7 @@ struct ProvidersTests {
         let servers = await inspector.findAntigravityServers()
         #expect(servers.count == 1)
         #expect(servers.first?.pid == currentPID)
-        #expect(servers.first?.ports == [49179, 49178])
+        #expect(servers.first?.ports == [18080, 18081])
         #expect(servers.first?.csrfToken == "demo-csrf")
     }
 
@@ -229,7 +229,7 @@ struct ProvidersTests {
     @Test("Grok Bot: reports honest authRequired when desktop app is signed in without CLI ledger")
     func grokBotDesktopSignedInOnly() async throws {
         let tmpStatus = FileManager.default.temporaryDirectory.appendingPathComponent("grok-status-\(UUID().uuidString).json")
-        try #"{"version":1,"pid":44492,"appVersion":"1.4.0","signedIn":true}"#.write(to: tmpStatus, atomically: true, encoding: .utf8)
+        try #"{"version":1,"pid":12345,"appVersion":"1.4.0","signedIn":true}"#.write(to: tmpStatus, atomically: true, encoding: .utf8)
         defer { try? FileManager.default.removeItem(at: tmpStatus) }
 
         let provider = GrokBotProvider(

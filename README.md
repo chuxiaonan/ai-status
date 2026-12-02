@@ -1,82 +1,64 @@
 # AIStatus
 
-> **macOS 原生菜单栏 AI 工具配额监控小工具** — 实时一眼掌握 **OpenAI Codex**、**Google Antigravity** 与 **Grok Bot** 的剩余额度与重置倒计时。
+> **Native macOS 15+ menu bar quota monitor for AI coding tools** — glance at remaining quota & reset timers for **OpenAI Codex**, **Google Antigravity**, and **Grok Bot** without leaving your workflow.
+
+English | [简体中文](./README.zh-CN.md)
 
 ---
 
-## 当前项目状态
+## Features
 
-> **阶段：`MVP 已实现（M0 ~ M3 闭环，Swift 6 单元测试全绿）`**
-> 本仓库已完成全套设计文档、`Packages/AIStatusKit` 核心库、三大数据源适配器、三模式菜单栏 UI 及一键构建脚本。
->
-> **快速运行测试与打包 `.app`（仅需 macOS CommandLineTools 或 Xcode）**：
-> ```bash
-> # 运行 Swift 6 单元测试
-> swift test --package-path Packages/AIStatusKit
->
-> # 构建 Release 版菜单栏应用 dist/AIStatus.app
-> ./scripts/build-app.sh
-> open dist/AIStatus.app
-> ```
-
----
-
-## 核心定位与技术基线
-
-| 维度 | 已确认基线 |
-| :--- | :--- |
-| **目标平台** | **仅 macOS 15.0 (Sequoia) 及以上**（`LSUIElement` 纯菜单栏常驻应用，无 Dock 图标） |
-| **技术栈** | **Swift 6 + SwiftUI**（按需桥接轻量 `AppKit`，零第三方重型运行时） |
-| **工程结构** | **薄壳 Xcode App (`App/`) + 本地 Swift Package (`Packages/AIStatusKit/`)** |
-| **首批监控对象** | 1. **OpenAI Codex**（ChatGPT 登录态：5 小时滚动窗口 + 每周配额）<br>2. **Google Antigravity**（IDE / App 本地服务：模型配额池百分比 + 重置时间）<br>3. **Grok Bot**（桌面端 / CLI 登录态：每周共享额度池 + 附加 Credits） |
-| **数据获取策略** | **混合只读模式**：优先复用本机已有客户端登录态 / 本地 RPC / 官方 CLI，支持在设置中手动填入覆盖 Token（存入系统 Keychain） |
-| **分发形态** | **非沙盒本地分发**（`App Sandbox = NO`，支持本地直接构建运行或 Developer ID 公证分发，不上架 Mac App Store） |
-| **菜单栏形态** | **三种模式可切换**：默认「图标 + 最紧缺项百分比与状态色」，支持切换「极简纯图标」或「多指标紧凑并排」 |
+- **Zero-Config Local Read-Only Discovery**:
+  - **OpenAI Codex**: Reads `~/.codex/auth.json` (read-only) to query `wham/usage` directly with zero subprocess overhead (falls back to `codex app-server` if installed).
+  - **Google Antigravity**: Auto-discovers running Antigravity 2.0 daemon (`~/.gemini/antigravity/daemon/*.json`) or local language server to query `RetrieveUserQuotaSummary` over loopback Connect-RPC, with graceful offline caching when the IDE is closed.
+  - **Grok Bot**: Reads the desktop app's plaintext `sand-client-persistence/*.weekly-usage.cache` (strictly read-only; never touches encrypted `sand-secrets.json`), with fallback to `grokbot` CLI / local ledger.
+- **Battery-Style Remaining % Mental Model**: All heterogeneous upstream metrics (`used_percent` vs `remainingFraction`) are normalized to `0%–100%` remaining quota, with conservative rounding (`floor`, and `<1%` when `0 < x < 1`).
+- **3 Notch-Friendly Menu Bar Modes**:
+  - **Smart Focus** (default): Shows icon + tightest provider code & remaining `%` with color alerts only when needed.
+  - **Icon Only**: Minimal ~22pt status icon with alert badge dot.
+  - **Compact Multi**: Side-by-side mini bars for all enabled providers (`CD` / `AG` / `GR`).
+- **Bilingual UI (English & 简体中文)**: Automatically follows macOS system language, with instant live switching in **Settings → General**.
+- **Built-In Doctor & System Citizenship**:
+  - One-click **Diagnostics (Doctor)** panel + macOS Keychain manual token override.
+  - Pure **Swift 6 + SwiftUI** with **zero external dependencies**, `LSUIElement` (no Dock icon), `SMAppService` launch at login, `NSWorkspace` sleep/wake & `NWPathMonitor` offline awareness, and jitter-safe low-quota notifications.
 
 ---
 
-## 文档导航（推荐阅读顺序）
+## Quick Start
 
-### 1. 工程与协作约束（必读）
+Requires **macOS 15.0 (Sequoia)+** and **Swift 6.0+** (works with Apple Command Line Tools alone — no full Xcode.app required!).
 
-- [`AGENTS.md`](./AGENTS.md)：面向 AI 编程助手与开发者的**最高优先级硬性约束**（架构红线、安全边界、并发与子进程规范）。
-- [`CONTRIBUTING.md`](./CONTRIBUTING.md)：项目接手指南、Git 分支与提交规范、新增/修改 Provider 标准作业流程（SOP）及验收清单（DoD）。
+```bash
+# 1. Run all unit tests
+swift test --package-path Packages/AIStatusKit
 
-### 2. 设计文档集（`doc/`）
+# 2. Build & package Release AIStatus.app
+./scripts/build-app.sh
 
-- [`doc/00-overview.md`](./doc/00-overview.md)：**产品定位与需求总览** — 背景目标、范围边界（Goals / Non-Goals）与统一领域术语表。
-- [`doc/01-ui-ux-design.md`](./doc/01-ui-ux-design.md)：**交互与视觉样式设计** — 菜单栏三种常驻形态（适配刘海屏）、Popover 下拉详情面板、异常降级态、Settings 设置窗与色彩规范。
-- [`doc/02-architecture.md`](./doc/02-architecture.md)：**系统架构与模块划分** — 分层架构、薄壳 Xcode + SwiftPM 目录蓝图、统一领域数据模型与核心架构决策记录（ADR-001 ~ ADR-005）。
-- [`doc/03-providers-and-tech-impl.md`](./doc/03-providers-and-tech-impl.md)：**三款工具采集协议与关键技术实现** — Codex / Antigravity / Grok Bot 探针链路、GUI `$PATH` 注入、防僵尸进程、睡眠唤醒调度与紧缺度算法。
-- [`doc/04-roadmap-and-handoff.md`](./doc/04-roadmap-and-handoff.md)：**分阶段研发路线图与移交清单** — M0~M3 里程碑拆分、每阶段可量化验收标准、风险矩阵与接手启动步骤。
-
----
-
-## 规划中的仓库目录蓝图（进入编码阶段后建立）
-
-```text
-ai-status/
-├── App/                              # 薄壳宿主层（仅承载 .app Bundle 配置，极少改动）
-│   ├── AIStatus.xcodeproj            # 仅引用本地 Packages/AIStatusKit，增删源码不改 pbxproj
-│   └── Sources/
-│       ├── AIStatusApp.swift         # < 30 行 @main 入口，挂载 MenuBarExtra 与 Settings
-│       ├── Info.plist                # LSUIElement = YES（隐藏 Dock 图标）
-│       ├── AIStatus.entitlements     # com.apple.security.app-sandbox = false
-│       └── Assets.xcassets/          # 应用图标与菜单栏基础符号资源
-├── Packages/
-│   └── AIStatusKit/                  # 100% 业务、模型、采集器与 SwiftUI 视图所在包
-│       ├── Package.swift             # macOS 15.0+, Swift 6 Strict Concurrency
-│       ├── Sources/AIStatusKit/
-│       │   ├── Models/               # ProviderSnapshot, QuotaMeter, UrgencyLevel 等值类型
-│       │   ├── Core/                 # QuotaCoordinator (actor), UrgencyEvaluator, AlertEngine
-│       │   ├── Providers/            # CodexProvider, AntigravityProvider, GrokBotProvider, Mock
-│       │   ├── Infrastructure/       # SubprocessRunner, LoopbackProbe, KeychainStore, CacheStore
-│       │   └── UI/                   # StatusBarRenderer, PopoverView, ProviderCardView, SettingsView
-│       └── Tests/AIStatusKitTests/   # 单元测试与脱敏 JSON Fixtures（支持 swift test 命令行直跑）
-├── scripts/                          # 辅助打包、环境体检或构建脚本（按需）
-├── doc/                              # 架构、UI、协议与演进设计文档
-├── AGENTS.md                         # AI 协作与工程强约束（Single Source of Truth）
-├── CLAUDE.md                         # 指向 AGENTS.md 的兼容入口
-├── CONTRIBUTING.md                   # 开发者移交与协作规范
-└── README.md
+# 3. Launch in your menu bar
+open dist/AIStatus.app
 ```
+
+---
+
+## Architecture & Documentation
+
+AIStatus follows a **Thin App Shell (`App/`) + Local Swift Package (`Packages/AIStatusKit/`)** layout so adding/modifying Swift files never touches `.xcodeproj` and all core logic is testable via `swift test`.
+
+- [`AGENTS.md`](./AGENTS.md) — Engineering guardrails, Swift 6 concurrency & read-only security rules (for both humans and AI coding agents).
+- [`CONTRIBUTING.md`](./CONTRIBUTING.md) — Onboarding checklist, Git conventions, and SOP for adding new providers.
+- [`doc/00-overview.md`](./doc/00-overview.md) ~ [`doc/04-roadmap-and-handoff.md`](./doc/04-roadmap-and-handoff.md) — Full product, UI/UX, architecture (ADRs), provider protocol, and milestone specs.
+
+---
+
+## Privacy & Disclaimer
+
+- **Strictly Read-Only**: AIStatus never modifies third-party client directories (`~/.codex/`, `~/.gemini/`, `~/Library/Application Support/Grok Bot/`) and never attempts to decrypt client-private secret files.
+- **Local Only**: No telemetry, no analytics, no cloud backend. Manual overrides are stored exclusively in macOS Keychain.
+- **Unofficial Tool**: AIStatus is an independent open-source utility and is not affiliated with, endorsed by, or sponsored by OpenAI, Google, or xAI.
+
+---
+
+## License
+
+MIT License — see [`LICENSE`](./LICENSE) for details.

@@ -86,47 +86,70 @@ public enum QuotaEvaluators {
     }
 
     /// Human-readable countdown string for reset times.
-    public static func formatResetCountdown(resetsAt: Date, now: Date = Date()) -> String {
+    public static func formatResetCountdown(
+        resetsAt: Date,
+        now: Date = Date(),
+        lang: ResolvedLanguage = .zhHans
+    ) -> String {
         let delta = resetsAt.timeIntervalSince(now)
         if delta <= 0 {
-            return "即将重置"
+            return L10n.t("即将重置", "Resetting soon", lang: lang)
         }
         let totalMinutes = Int(delta / 60)
         let days = totalMinutes / (24 * 60)
         let hours = (totalMinutes % (24 * 60)) / 60
         let minutes = totalMinutes % 60
 
-        if days > 0 {
-            return "\(days)天 \(hours)h 后重置"
-        } else if hours > 0 {
-            return "\(hours)h \(minutes)m 后重置"
+        if lang == .zhHans {
+            if days > 0 {
+                return "\(days)天 \(hours)h 后重置"
+            } else if hours > 0 {
+                return "\(hours)h \(minutes)m 后重置"
+            } else {
+                return "\(max(1, minutes))m 后重置"
+            }
         } else {
-            return "\(max(1, minutes))m 后重置"
+            if days > 0 {
+                return "Resets in \(days)d \(hours)h"
+            } else if hours > 0 {
+                return "Resets in \(hours)h \(minutes)m"
+            } else {
+                return "Resets in \(max(1, minutes))m"
+            }
         }
     }
 
-    public static func formatAbsoluteResetTime(resetsAt: Date) -> String {
+    public static func formatAbsoluteResetTime(
+        resetsAt: Date,
+        lang: ResolvedLanguage = .zhHans
+    ) -> String {
         let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.locale = Locale(identifier: lang == .zhHans ? "zh_CN" : "en_US")
         if Calendar.current.isDateInToday(resetsAt) {
-            formatter.dateFormat = "今日 HH:mm"
+            formatter.dateFormat = lang == .zhHans ? "今日 HH:mm" : "'Today' HH:mm"
         } else {
             formatter.dateFormat = "EEE HH:mm"
         }
-        return formatter.string(from: resetsAt) + " 重置"
+        return lang == .zhHans
+            ? formatter.string(from: resetsAt) + " 重置"
+            : "Resets " + formatter.string(from: resetsAt)
     }
 
-    public static func formatRelativeUpdated(from date: Date?, now: Date = Date()) -> String {
-        guard let date else { return "尚未更新" }
+    public static func formatRelativeUpdated(
+        from date: Date?,
+        now: Date = Date(),
+        lang: ResolvedLanguage = .zhHans
+    ) -> String {
+        guard let date else { return L10n.t("尚未更新", "Not updated", lang: lang) }
         let seconds = Int(now.timeIntervalSince(date))
         if seconds < 45 {
-            return "刚刚更新"
+            return L10n.t("刚刚更新", "Just now", lang: lang)
         }
         let minutes = seconds / 60
         if minutes < 60 {
-            return "\(minutes) 分钟前"
+            return lang == .zhHans ? "\(minutes) 分钟前" : "\(minutes)m ago"
         }
         let hours = minutes / 60
-        return "\(hours) 小时前"
+        return lang == .zhHans ? "\(hours) 小时前" : "\(hours)h ago"
     }
 }

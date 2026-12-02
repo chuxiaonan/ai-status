@@ -10,13 +10,14 @@ public struct PopoverView: View {
     }
 
     public var body: some View {
+        let lang = store.resolvedLanguage
         TimelineView(.everyMinute) { timeline in
             VStack(spacing: 0) {
-                headerBar(now: timeline.date)
+                headerBar(now: timeline.date, lang: lang)
                 Divider()
                 Group {
                     if store.settings.enabledProviders.isEmpty {
-                        Text("未启用任何数据源，请在设置中勾选。")
+                        Text(L10n.t("未启用任何数据源，请在设置中勾选。", "No providers enabled. Enable one in Settings.", lang: lang))
                             .font(.system(size: 12))
                             .foregroundStyle(.secondary)
                             .padding(.vertical, 24)
@@ -28,6 +29,7 @@ public struct PopoverView: View {
                                     provider: pid,
                                     snapshot: store.snapshots[pid],
                                     isDark: store.isDarkAppearance,
+                                    lang: lang,
                                     now: timeline.date,
                                     onRetry: { store.refreshSingle(pid) },
                                     onQuickOpen: { store.openQuickAction(for: pid) },
@@ -41,7 +43,7 @@ public struct PopoverView: View {
                 .fixedSize(horizontal: false, vertical: true)
 
                 Divider()
-                footerBar
+                footerBar(lang: lang)
             }
             .frame(width: 348)
             .background(.ultraThinMaterial)
@@ -51,7 +53,7 @@ public struct PopoverView: View {
         }
     }
 
-    private func headerBar(now: Date) -> some View {
+    private func headerBar(now: Date, lang: ResolvedLanguage) -> some View {
         HStack(spacing: 8) {
             Image(systemName: "bolt.fill")
                 .font(.system(size: 13, weight: .bold))
@@ -61,7 +63,7 @@ public struct PopoverView: View {
 
             Spacer()
 
-            Text(QuotaEvaluators.formatRelativeUpdated(from: store.lastUpdatedAt, now: now))
+            Text(QuotaEvaluators.formatRelativeUpdated(from: store.lastUpdatedAt, now: now, lang: lang))
                 .font(.system(size: 11).monospacedDigit())
                 .foregroundStyle(.secondary)
 
@@ -78,7 +80,7 @@ public struct PopoverView: View {
             }
             .buttonStyle(.plain)
             .keyboardShortcut("r", modifiers: .command)
-            .help("手动刷新 (⌘R)")
+            .help(L10n.t("手动刷新 (⌘R)", "Refresh Now (⌘R)", lang: lang))
 
             Button(action: openSettingsForeground) {
                 Image(systemName: "gearshape")
@@ -86,15 +88,15 @@ public struct PopoverView: View {
             }
             .buttonStyle(.plain)
             .keyboardShortcut(",", modifiers: .command)
-            .help("设置与诊断 (⌘,)")
+            .help(L10n.t("设置与诊断 (⌘,)", "Settings & Doctor (⌘,)", lang: lang))
         }
         .padding(.horizontal, 14)
         .frame(height: 40)
     }
 
-    private var footerBar: some View {
+    private func footerBar(lang: ResolvedLanguage) -> some View {
         HStack(spacing: 8) {
-            Text("菜单栏:")
+            Text(L10n.t("菜单栏:", "Menu Bar:", lang: lang))
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
 
@@ -103,17 +105,17 @@ public struct PopoverView: View {
                 set: { mode in store.updateSettings { $0.menuBarMode = mode } }
             )) {
                 ForEach(MenuBarDisplayMode.allCases) { mode in
-                    Text(mode.displayName).tag(mode)
+                    Text(L10n.menuBarModeName(mode, lang: lang)).tag(mode)
                 }
             }
             .pickerStyle(.segmented)
             .labelsHidden()
             .controlSize(.small)
-            .frame(width: 148)
+            .frame(width: 156)
 
             Spacer()
 
-            Button("退出") {
+            Button(L10n.t("退出", "Quit", lang: lang)) {
                 NSApplication.shared.terminate(nil)
             }
             .buttonStyle(.plain)

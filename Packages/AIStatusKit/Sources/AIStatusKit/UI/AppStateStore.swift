@@ -107,6 +107,10 @@ public final class AppStateStore {
         )
     }
 
+    public var resolvedLanguage: ResolvedLanguage {
+        settings.language.resolved()
+    }
+
     public var bottleneck: BottleneckSelection? {
         QuotaEvaluators.selectBottleneck(
             snapshots: snapshots,

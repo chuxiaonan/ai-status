@@ -8,28 +8,41 @@ public struct SettingsView: View {
     }
 
     public var body: some View {
+        let lang = store.resolvedLanguage
         TabView {
-            GeneralSettingsTab(store: store)
+            GeneralSettingsTab(store: store, lang: lang)
                 .tabItem {
-                    Label("通用", systemImage: "gearshape")
+                    Label(L10n.t("通用", "General", lang: lang), systemImage: "gearshape")
                 }
 
-            ProvidersDoctorTab(store: store)
+            ProvidersDoctorTab(store: store, lang: lang)
                 .tabItem {
-                    Label("数据源与诊断", systemImage: "stethoscope")
+                    Label(L10n.t("数据源与诊断", "Providers & Doctor", lang: lang), systemImage: "stethoscope")
                 }
         }
-        .frame(width: 540, height: 430)
+        .frame(width: 540, height: 460)
     }
 }
 
 private struct GeneralSettingsTab: View {
     @Bindable var store: AppStateStore
+    let lang: ResolvedLanguage
 
     var body: some View {
         Form {
-            Section("启动与刷新") {
-                Toggle("登录 macOS 时自动启动 AIStatus", isOn: $store.launchAtLogin)
+            Section(L10n.t("语言与外观", "Language", lang: lang)) {
+                Picker(L10n.t("界面语言", "Interface Language", lang: lang), selection: Binding(
+                    get: { store.settings.language },
+                    set: { selected in store.updateSettings { $0.language = selected } }
+                )) {
+                    ForEach(AppLanguage.allCases) { option in
+                        Text(option.displayName(in: lang)).tag(option)
+                    }
+                }
+            }
+
+            Section(L10n.t("启动与刷新", "Startup & Polling", lang: lang)) {
+                Toggle(L10n.t("登录 macOS 时自动启动 AIStatus", "Launch AIStatus at Login", lang: lang), isOn: $store.launchAtLogin)
                     .onChange(of: store.launchAtLogin) { _, newValue in
                         do {
                             try LaunchAtLoginManager.setEnabled(newValue)
@@ -45,46 +58,57 @@ private struct GeneralSettingsTab: View {
                         .foregroundStyle(.red)
                 }
 
-                Picker("自动刷新间隔", selection: Binding(
+                Picker(L10n.t("自动刷新间隔", "Refresh Interval", lang: lang), selection: Binding(
                     get: { store.settings.refreshIntervalSeconds },
                     set: { sec in store.updateSettings { $0.refreshIntervalSeconds = sec } }
                 )) {
-                    Text("1 分钟").tag(60)
-                    Text("3 分钟（默认）").tag(180)
-                    Text("5 分钟").tag(300)
-                    Text("15 分钟").tag(900)
+                    ForEach([60, 180, 300, 900], id: \.self) { sec in
+                        Text(L10n.refreshIntervalLabel(sec, lang: lang)).tag(sec)
+                    }
                 }
             }
 
-            Section("菜单栏常驻样式") {
-                Picker("显示模式", selection: Binding(
+            Section(L10n.t("菜单栏常驻样式", "Menu Bar Appearance", lang: lang)) {
+                Picker(L10n.t("显示模式", "Display Mode", lang: lang), selection: Binding(
                     get: { store.settings.menuBarMode },
                     set: { mode in store.updateSettings { $0.menuBarMode = mode } }
                 )) {
-                    Text("智能聚焦（默认：图标 + 最紧缺项）").tag(MenuBarDisplayMode.smartFocus)
-                    Text("极简纯图标").tag(MenuBarDisplayMode.iconOnly)
-                    Text("多指标紧凑并排").tag(MenuBarDisplayMode.compactMulti)
+                    ForEach(MenuBarDisplayMode.allCases) { mode in
+                        Text(L10n.menuBarModeDetailedName(mode, lang: lang)).tag(mode)
+                    }
                 }
 
-                Toggle("智能聚焦模式下显示工具缩写（Cdx / AGY / Grk）", isOn: Binding(
-                    get: { store.settings.showShortCodeInFocus },
-                    set: { val in store.updateSettings { $0.showShortCodeInFocus = val } }
-                ))
+                Toggle(
+                    L10n.t("智能聚焦模式下显示工具缩写（Cdx / AGY / Grk）", "Show provider code in Smart Focus (Cdx / AGY / Grk)", lang: lang),
+                    isOn: Binding(
+                        get: { store.settings.showShortCodeInFocus },
+                        set: { val in store.updateSettings { $0.showShortCodeInFocus = val } }
+                    )
+                )
             }
 
-            Section("低余量系统通知") {
-                Toggle("配额低于 20% 时发送预警通知", isOn: Binding(
-                    get: { store.settings.notifyBelow20 },
-                    set: { val in store.updateSettings { $0.notifyBelow20 = val } }
-                ))
-                Toggle("配额低于 5% 或耗尽时发送紧急通知", isOn: Binding(
-                    get: { store.settings.notifyBelow5 },
-                    set: { val in store.updateSettings { $0.notifyBelow5 = val } }
-                ))
-                Toggle("已耗尽配额完成周期重置回满时通知", isOn: Binding(
-                    get: { store.settings.notifyOnReset },
-                    set: { val in store.updateSettings { $0.notifyOnReset = val } }
-                ))
+            Section(L10n.t("低余量系统通知", "Notifications", lang: lang)) {
+                Toggle(
+                    L10n.t("配额低于 20% 时发送预警通知", "Notify when remaining quota drops below 20%", lang: lang),
+                    isOn: Binding(
+                        get: { store.settings.notifyBelow20 },
+                        set: { val in store.updateSettings { $0.notifyBelow20 = val } }
+                    )
+                )
+                Toggle(
+                    L10n.t("配额低于 5% 或耗尽时发送紧急通知", "Critical alert when remaining quota drops below 5%", lang: lang),
+                    isOn: Binding(
+                        get: { store.settings.notifyBelow5 },
+                        set: { val in store.updateSettings { $0.notifyBelow5 = val } }
+                    )
+                )
+                Toggle(
+                    L10n.t("已耗尽配额完成周期重置回满时通知", "Notify when depleted quota resets to full", lang: lang),
+                    isOn: Binding(
+                        get: { store.settings.notifyOnReset },
+                        set: { val in store.updateSettings { $0.notifyOnReset = val } }
+                    )
+                )
             }
         }
         .formStyle(.grouped)
@@ -94,12 +118,13 @@ private struct GeneralSettingsTab: View {
 
 private struct ProvidersDoctorTab: View {
     @Bindable var store: AppStateStore
+    let lang: ResolvedLanguage
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
-                    Text("连接体检（Doctor）与数据源覆盖")
+                    Text(L10n.t("连接体检（Doctor）与数据源覆盖", "Diagnostics (Doctor) & Overrides", lang: lang))
                         .font(.headline)
                     Spacer()
                     Button {
@@ -108,7 +133,7 @@ private struct ProvidersDoctorTab: View {
                         if store.isRunningDoctor {
                             ProgressView().controlSize(.small)
                         } else {
-                            Label("一键体检", systemImage: "stethoscope")
+                            Label(L10n.t("一键体检", "Run Doctor", lang: lang), systemImage: "stethoscope")
                         }
                     }
                     .buttonStyle(.borderedProminent)
@@ -149,7 +174,7 @@ private struct ProvidersDoctorTab: View {
                     Label(pid.displayName, systemImage: pid.symbolName)
                         .font(.system(size: 13, weight: .semibold))
                     Spacer()
-                    Toggle("启用", isOn: Binding(
+                    Toggle(L10n.t("启用", "Enabled", lang: lang), isOn: Binding(
                         get: { isEnabled },
                         set: { enabled in
                             store.updateSettings { settings in
@@ -184,18 +209,21 @@ private struct ProvidersDoctorTab: View {
                     .padding(.vertical, 2)
                 }
 
-                DisclosureGroup("高级覆盖（自定义 CLI 路径 / Keychain 凭证）") {
+                DisclosureGroup(L10n.t("高级覆盖（自定义 CLI 路径 / Keychain 凭证）", "Advanced Overrides (CLI Path / Keychain Secret)", lang: lang)) {
                     VStack(alignment: .leading, spacing: 8) {
                         if pid != .antigravity {
                             HStack {
-                                TextField("自定义 CLI 路径（留空自动探测）", text: Binding(
-                                    get: { store.binaryPathDrafts[pid] ?? "" },
-                                    set: { store.binaryPathDrafts[pid] = $0 }
-                                ))
+                                TextField(
+                                    L10n.t("自定义 CLI 路径（留空自动探测）", "Custom CLI binary path (leave blank to auto-detect)", lang: lang),
+                                    text: Binding(
+                                        get: { store.binaryPathDrafts[pid] ?? "" },
+                                        set: { store.binaryPathDrafts[pid] = $0 }
+                                    )
+                                )
                                 .textFieldStyle(.roundedBorder)
                                 .font(.system(size: 11.5))
 
-                                Button("保存路径") {
+                                Button(L10n.t("保存路径", "Save Path", lang: lang)) {
                                     let val = (store.binaryPathDrafts[pid] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
                                     store.updateSettings { settings in
                                         if val.isEmpty {
@@ -204,7 +232,11 @@ private struct ProvidersDoctorTab: View {
                                             settings.customBinaryPaths[pid] = val
                                         }
                                     }
-                                    store.settingsStatusBanner = "已保存 \(pid.displayName) CLI 路径"
+                                    store.settingsStatusBanner = L10n.t(
+                                        "已保存 \(pid.displayName) CLI 路径",
+                                        "Saved CLI path for \(pid.displayName)",
+                                        lang: lang
+                                    )
                                 }
                                 .controlSize(.small)
                             }
@@ -212,7 +244,9 @@ private struct ProvidersDoctorTab: View {
 
                         HStack {
                             SecureField(
-                                hasSecret ? "已存储 Keychain 覆盖凭证（输入新值替换）" : "手动填入覆盖 Token / CSRF（存入 Keychain）",
+                                hasSecret
+                                    ? L10n.t("已存储 Keychain 覆盖凭证（输入新值替换）", "Keychain secret stored (enter new value to replace)", lang: lang)
+                                    : L10n.t("手动填入覆盖 Token / CSRF（存入 Keychain）", "Manual Token / CSRF override (saved in Keychain)", lang: lang),
                                 text: Binding(
                                     get: { store.tokenDrafts[pid] ?? "" },
                                     set: { store.tokenDrafts[pid] = $0 }
@@ -221,22 +255,34 @@ private struct ProvidersDoctorTab: View {
                             .textFieldStyle(.roundedBorder)
                             .font(.system(size: 11.5))
 
-                            Button("存入 Keychain") {
+                            Button(L10n.t("存入 Keychain", "Save to Keychain", lang: lang)) {
                                 let val = store.tokenDrafts[pid] ?? ""
                                 do {
                                     try store.saveOverrideSecret(val, for: pid)
                                     store.tokenDrafts[pid] = ""
-                                    store.settingsStatusBanner = "已安全写入 \(pid.displayName) 覆盖凭证到 Keychain"
+                                    store.settingsStatusBanner = L10n.t(
+                                        "已安全写入 \(pid.displayName) 覆盖凭证到 Keychain",
+                                        "Saved override secret for \(pid.displayName) to Keychain",
+                                        lang: lang
+                                    )
                                 } catch {
-                                    store.settingsStatusBanner = "写入 Keychain 失败: \(error.localizedDescription)"
+                                    store.settingsStatusBanner = L10n.t(
+                                        "写入 Keychain 失败: \(error.localizedDescription)",
+                                        "Keychain error: \(error.localizedDescription)",
+                                        lang: lang
+                                    )
                                 }
                             }
                             .controlSize(.small)
 
                             if hasSecret {
-                                Button("清除") {
+                                Button(L10n.t("清除", "Clear", lang: lang)) {
                                     try? store.clearOverrideSecret(for: pid)
-                                    store.settingsStatusBanner = "已清除 \(pid.displayName) Keychain 覆盖凭证"
+                                    store.settingsStatusBanner = L10n.t(
+                                        "已清除 \(pid.displayName) Keychain 覆盖凭证",
+                                        "Cleared Keychain override for \(pid.displayName)",
+                                        lang: lang
+                                    )
                                 }
                                 .controlSize(.small)
                             }

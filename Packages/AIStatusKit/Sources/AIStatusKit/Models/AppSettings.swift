@@ -33,6 +33,7 @@ public enum SettingsKeys {
     public static let notifyBelow5 = "aistatus.notifyBelow5"
     public static let notifyOnReset = "aistatus.notifyOnReset"
     public static let customBinaryPaths = "aistatus.customBinaryPaths"
+    public static let language = "aistatus.language"
 }
 
 public struct AppSettingsSnapshot: Sendable, Equatable {
@@ -44,6 +45,7 @@ public struct AppSettingsSnapshot: Sendable, Equatable {
     public var notifyBelow5: Bool
     public var notifyOnReset: Bool
     public var customBinaryPaths: [ProviderID: String]
+    public var language: AppLanguage
 
     public init(
         menuBarMode: MenuBarDisplayMode = .smartFocus,
@@ -53,7 +55,8 @@ public struct AppSettingsSnapshot: Sendable, Equatable {
         notifyBelow20: Bool = true,
         notifyBelow5: Bool = true,
         notifyOnReset: Bool = false,
-        customBinaryPaths: [ProviderID: String] = [:]
+        customBinaryPaths: [ProviderID: String] = [:],
+        language: AppLanguage = .system
     ) {
         self.menuBarMode = menuBarMode
         self.showShortCodeInFocus = showShortCodeInFocus
@@ -63,6 +66,7 @@ public struct AppSettingsSnapshot: Sendable, Equatable {
         self.notifyBelow5 = notifyBelow5
         self.notifyOnReset = notifyOnReset
         self.customBinaryPaths = customBinaryPaths
+        self.language = language
     }
 
     public static func load(from defaults: UserDefaults = .standard) -> AppSettingsSnapshot {
@@ -94,6 +98,9 @@ public struct AppSettingsSnapshot: Sendable, Equatable {
             }
         }
 
+        let langRaw = defaults.string(forKey: SettingsKeys.language) ?? AppLanguage.system.rawValue
+        let language = AppLanguage(rawValue: langRaw) ?? .system
+
         return AppSettingsSnapshot(
             menuBarMode: mode,
             showShortCodeInFocus: showShort,
@@ -102,7 +109,8 @@ public struct AppSettingsSnapshot: Sendable, Equatable {
             notifyBelow20: notify20,
             notifyBelow5: notify5,
             notifyOnReset: notifyReset,
-            customBinaryPaths: customPaths
+            customBinaryPaths: customPaths,
+            language: language
         )
     }
 
@@ -116,5 +124,6 @@ public struct AppSettingsSnapshot: Sendable, Equatable {
         defaults.set(notifyOnReset, forKey: SettingsKeys.notifyOnReset)
         let rawPaths = Dictionary(uniqueKeysWithValues: customBinaryPaths.map { ($0.key.rawValue, $0.value) })
         defaults.set(rawPaths, forKey: SettingsKeys.customBinaryPaths)
+        defaults.set(language.rawValue, forKey: SettingsKeys.language)
     }
 }

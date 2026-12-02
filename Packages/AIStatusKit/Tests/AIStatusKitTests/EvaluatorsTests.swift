@@ -78,4 +78,17 @@ struct EvaluatorsTests {
         )
         #expect(QuotaEvaluators.evaluatePace(meter: healthyMeter, now: now) == .healthy)
     }
+
+    @Test("AppLanguage resolves system preference to zhHans or en and formats bilingual countdowns")
+    func bilingualResolution() {
+        #expect(AppLanguage.system.resolved(preferredLanguages: ["zh-Hans-CN", "en-US"]) == .zhHans)
+        #expect(AppLanguage.system.resolved(preferredLanguages: ["en-US"]) == .en)
+        #expect(AppLanguage.zhHans.resolved(preferredLanguages: ["en-US"]) == .zhHans)
+        #expect(AppLanguage.en.resolved(preferredLanguages: ["zh-Hans-CN"]) == .en)
+
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let future = now.addingTimeInterval(2 * 3600 + 15 * 60)
+        #expect(QuotaEvaluators.formatResetCountdown(resetsAt: future, now: now, lang: .zhHans) == "2h 15m 后重置")
+        #expect(QuotaEvaluators.formatResetCountdown(resetsAt: future, now: now, lang: .en) == "Resets in 2h 15m")
+    }
 }

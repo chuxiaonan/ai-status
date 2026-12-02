@@ -5,6 +5,7 @@ public struct ProviderCardView: View {
     let provider: ProviderID
     let snapshot: ProviderSnapshot?
     let isDark: Bool
+    let lang: ResolvedLanguage
     let now: Date
     let onRetry: () -> Void
     let onQuickOpen: () -> Void
@@ -51,14 +52,14 @@ public struct ProviderCardView: View {
                             .font(.system(size: 10.5, weight: .semibold))
                     }
                     .buttonStyle(.plain)
-                    .help("重新探测 \(provider.displayName)")
+                    .help(L10n.t("重新探测 \(provider.displayName)", "Refresh \(provider.displayName)", lang: lang))
 
                     Button(action: onQuickOpen) {
                         Image(systemName: "arrow.up.right.square")
                             .font(.system(size: 10.5, weight: .semibold))
                     }
                     .buttonStyle(.plain)
-                    .help("打开 \(provider.displayName)")
+                    .help(L10n.t("打开 \(provider.displayName)", "Open \(provider.displayName)", lang: lang))
                 }
                 .foregroundStyle(.secondary)
                 .transition(.opacity)
@@ -79,7 +80,7 @@ public struct ProviderCardView: View {
         if let snapshot {
             switch snapshot.freshness {
             case .live:
-                Text(snapshot.planLabel ?? "本地实时")
+                Text(snapshot.planLabel ?? L10n.t("本地实时", "Live", lang: lang))
                     .font(.system(size: 10.5, weight: .medium))
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 7)
@@ -87,21 +88,21 @@ public struct ProviderCardView: View {
                     .background(Capsule().fill(Color.primary.opacity(0.06)))
             case .cachedOffline(let reason):
                 let hhmm = Self.formatHHmm(snapshot.capturedAt)
-                Text("\(reason) · 缓存 \(hhmm)")
+                Text(lang == .zhHans ? "\(reason) · 缓存 \(hhmm)" : "Offline · Cached \(hhmm)")
                     .font(.system(size: 10, weight: .medium))
                     .foregroundStyle(QuotaTheme.offlineColor(isDark: isDark))
                     .padding(.horizontal, 7)
                     .padding(.vertical, 2)
                     .background(Capsule().fill(QuotaTheme.offlineColor(isDark: isDark).opacity(0.14)))
             case .authRequired:
-                Text("需登录 / 配置")
+                Text(L10n.t("需登录 / 配置", "Auth Required", lang: lang))
                     .font(.system(size: 10, weight: .semibold))
                     .foregroundStyle(QuotaTheme.color(for: .caution, isDark: isDark))
                     .padding(.horizontal, 7)
                     .padding(.vertical, 2)
                     .background(Capsule().fill(QuotaTheme.color(for: .caution, isDark: isDark).opacity(0.15)))
             case .error(let msg):
-                Text("刷新异常")
+                Text(L10n.t("刷新异常", "Error", lang: lang))
                     .font(.system(size: 10, weight: .semibold))
                     .foregroundStyle(QuotaTheme.color(for: .critical, isDark: isDark))
                     .padding(.horizontal, 7)
@@ -110,7 +111,7 @@ public struct ProviderCardView: View {
                     .help(msg)
             }
         } else {
-            Text("探测中...")
+            Text(L10n.t("探测中...", "Probing...", lang: lang))
                 .font(.system(size: 10.5))
                 .foregroundStyle(.tertiary)
         }
@@ -132,6 +133,7 @@ public struct ProviderCardView: View {
                             meter: meter,
                             isDimmedOffline: isDimmed,
                             isDark: isDark,
+                            lang: lang,
                             now: now
                         )
                     }
@@ -149,7 +151,7 @@ public struct ProviderCardView: View {
                             HStack(spacing: 4) {
                                 Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
                                     .font(.system(size: 9.5, weight: .semibold))
-                                Text(isExpanded ? "收起次要模型池" : "展开其余 \(secondaryMeters.count) 个模型池")
+                                Text(isExpanded ? L10n.collapseSecondaryPools(lang: lang) : L10n.expandSecondaryPools(secondaryMeters.count, lang: lang))
                                     .font(.system(size: 11))
                             }
                             .foregroundStyle(.secondary)
@@ -159,12 +161,12 @@ public struct ProviderCardView: View {
 
                     if let aux = snapshot.auxiliaryCredit {
                         HStack(spacing: 4) {
-                            Text("\(aux.label):")
+                            Text("\(L10n.t(aux.label, "Credits", lang: lang)):")
                                 .foregroundStyle(.secondary)
                             Text(aux.formattedBalance)
                                 .fontWeight(.medium)
                             if let onDemand = aux.isOnDemandEnabled {
-                                Text("· \(onDemand ? "按需超额已开启" : "未开启按需超额")")
+                                Text("· \(onDemand ? L10n.t("按需超额已开启", "On-Demand On", lang: lang) : L10n.t("未开启按需超额", "On-Demand Off", lang: lang))")
                                     .foregroundStyle(.secondary)
                             }
                         }
@@ -181,7 +183,7 @@ public struct ProviderCardView: View {
                 case .authRequired(let hint):
                     authHintRow(hint)
                 case .cachedOffline(let reason):
-                    Text("\(reason)，暂无历史缓存数据")
+                    Text(lang == .zhHans ? "\(reason)，暂无历史缓存数据" : "Offline, no cached snapshot yet.")
                         .font(.system(size: 11.5))
                         .foregroundStyle(.secondary)
                 case .error(let msg):
@@ -189,13 +191,13 @@ public struct ProviderCardView: View {
                         .font(.system(size: 11.5))
                         .foregroundStyle(.secondary)
                 case .live:
-                    Text("当前无活跃限额数据")
+                    Text(L10n.t("当前无活跃限额数据", "No active quota windows.", lang: lang))
                         .font(.system(size: 11.5))
                         .foregroundStyle(.secondary)
                 }
             }
         } else {
-            Text("正在连接本地数据源...")
+            Text(L10n.t("正在连接本地数据源...", "Connecting to local provider...", lang: lang))
                 .font(.system(size: 11.5))
                 .foregroundStyle(.tertiary)
         }
@@ -207,7 +209,7 @@ public struct ProviderCardView: View {
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            Button("前往设置 / 连接诊断") {
+            Button(L10n.t("前往设置 / 连接诊断", "Open Settings & Doctor", lang: lang)) {
                 onOpenSettings()
             }
             .font(.system(size: 11, weight: .medium))
@@ -228,6 +230,7 @@ private struct QuotaMeterRowView: View {
     let meter: QuotaMeter
     let isDimmedOffline: Bool
     let isDark: Bool
+    let lang: ResolvedLanguage
     let now: Date
 
     private var showAbsoluteReset: Bool {
@@ -238,14 +241,15 @@ private struct QuotaMeterRowView: View {
         let fillColor = QuotaTheme.color(for: meter.urgency, isDark: isDark)
         let resetPassed = isDimmedOffline && meter.isResetPassed(now: now)
         let pace = isDimmedOffline ? .healthy : QuotaEvaluators.evaluatePace(meter: meter, now: now)
+        let pctText = QuotaEvaluators.formatRemainingPercent(meter.remainingPercent)
 
         VStack(alignment: .leading, spacing: 4) {
             HStack {
-                Text(meter.title)
+                Text(localizedMeterTitle(meter.title))
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)
                 Spacer()
-                Text("剩余 \(QuotaEvaluators.formatRemainingPercent(meter.remainingPercent))")
+                Text(L10n.remainingLabel(pctText, lang: lang))
                     .font(.system(size: 12.5, weight: .bold).monospacedDigit())
                     .foregroundStyle(isDimmedOffline ? Color.secondary : fillColor)
             }
@@ -265,20 +269,20 @@ private struct QuotaMeterRowView: View {
 
             HStack {
                 if pace == .fastBurn {
-                    Label("消耗节奏偏快", systemImage: "exclamationmark.triangle.fill")
+                    Label(L10n.t("消耗节奏偏快", "Fast burn rate", lang: lang), systemImage: "exclamationmark.triangle.fill")
                         .font(.system(size: 10.5, weight: .medium))
                         .foregroundStyle(QuotaTheme.color(for: .caution, isDark: isDark))
                 }
                 Spacer()
                 if resetPassed {
-                    Text("✓ 周期已重置（预计恢复 100%）")
+                    Text(L10n.t("✓ 周期已重置（预计恢复 100%）", "✓ Window elapsed (likely reset to 100%)", lang: lang))
                         .font(.system(size: 10.5, weight: .medium))
                         .foregroundStyle(QuotaTheme.color(for: .normal, isDark: isDark))
                 } else if let resetsAt = meter.resetsAt {
                     Text(
                         showAbsoluteReset
-                            ? QuotaEvaluators.formatAbsoluteResetTime(resetsAt: resetsAt)
-                            : QuotaEvaluators.formatResetCountdown(resetsAt: resetsAt, now: now)
+                            ? QuotaEvaluators.formatAbsoluteResetTime(resetsAt: resetsAt, lang: lang)
+                            : QuotaEvaluators.formatResetCountdown(resetsAt: resetsAt, now: now, lang: lang)
                     )
                     .font(.system(size: 10.5).monospacedDigit())
                     .foregroundStyle(.secondary)
@@ -288,5 +292,15 @@ private struct QuotaMeterRowView: View {
                 }
             }
         }
+    }
+
+    private func localizedMeterTitle(_ raw: String) -> String {
+        guard lang == .en else { return raw }
+        return raw
+            .replacingOccurrences(of: "5 小时窗口 (5h)", with: "5h Rolling Window")
+            .replacingOccurrences(of: "每周配额 (Weekly)", with: "Weekly Limit")
+            .replacingOccurrences(of: "每周共享额度池", with: "Weekly Shared Pool")
+            .replacingOccurrences(of: "模型池", with: "Pool")
+            .replacingOccurrences(of: "每周", with: "Weekly")
     }
 }

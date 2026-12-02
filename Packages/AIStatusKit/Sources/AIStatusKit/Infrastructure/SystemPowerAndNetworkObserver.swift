@@ -86,20 +86,33 @@ public enum SystemNotificationDispatcher {
 
     public static func deliver(_ event: QuotaAlertEvent) {
         guard Bundle.main.bundleIdentifier != nil else { return }
+        let lang = AppSettingsSnapshot.load().language.resolved()
         let content = UNMutableNotificationContent()
         let pctText = QuotaEvaluators.formatRemainingPercent(event.remainingPercent)
         switch event.kind {
         case .low20:
-            content.title = "\(event.provider.displayName) 余量预警"
-            content.body = "\(event.meterTitle) 当前仅剩 \(pctText)，请注意控制任务节奏。"
+            content.title = L10n.t("\(event.provider.displayName) 余量预警", "\(event.provider.displayName) Low Quota", lang: lang)
+            content.body = L10n.t(
+                "\(event.meterTitle) 当前仅剩 \(pctText)，请注意控制任务节奏。",
+                "\(event.meterTitle) has \(pctText) remaining.",
+                lang: lang
+            )
             content.sound = .default
         case .critical5:
-            content.title = "\(event.provider.displayName) 即将耗尽"
-            content.body = "\(event.meterTitle) 仅剩 \(pctText)，建议切换工具或等待重置。"
+            content.title = L10n.t("\(event.provider.displayName) 即将耗尽", "\(event.provider.displayName) Quota Critical", lang: lang)
+            content.body = L10n.t(
+                "\(event.meterTitle) 仅剩 \(pctText)，建议切换工具或等待重置。",
+                "\(event.meterTitle) is down to \(pctText). Consider switching tools until reset.",
+                lang: lang
+            )
             content.sound = .defaultCritical
         case .resetRecovered:
-            content.title = "\(event.provider.displayName) 额度已恢复"
-            content.body = "\(event.meterTitle) 已完成周期重置（当前剩余 \(pctText)）。"
+            content.title = L10n.t("\(event.provider.displayName) 额度已恢复", "\(event.provider.displayName) Quota Reset", lang: lang)
+            content.body = L10n.t(
+                "\(event.meterTitle) 已完成周期重置（当前剩余 \(pctText)）。",
+                "\(event.meterTitle) has reset (\(pctText) remaining).",
+                lang: lang
+            )
             content.sound = .default
         }
 
