@@ -5,7 +5,7 @@
 [English](./README.md) | 简体中文
 
 <p align="center">
-  <img src="./doc/assets/popover.png" alt="AIStatus 下拉面板预览" width="380" />
+  <img src="./doc/assets/popover-zh.png" alt="AIStatus 下拉面板预览（简体中文）" width="380" />
 </p>
 
 ---
