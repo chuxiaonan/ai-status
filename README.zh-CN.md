@@ -4,6 +4,10 @@
 
 [English](./README.md) | 简体中文
 
+<p align="center">
+  <img src="./doc/assets/popover.png" alt="AIStatus 下拉面板预览" width="380" />
+</p>
+
 ---
 
 ## 核心特性
