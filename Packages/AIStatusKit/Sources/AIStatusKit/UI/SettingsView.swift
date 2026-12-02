@@ -33,7 +33,12 @@ private struct GeneralSettingsTab: View {
             Section(L10n.t("语言与外观", "Language", lang: lang)) {
                 Picker(L10n.t("界面语言", "Interface Language", lang: lang), selection: Binding(
                     get: { store.settings.language },
-                    set: { selected in store.updateSettings { $0.language = selected } }
+                    set: { selected in
+                        store.updateSettings { $0.language = selected }
+                        if !store.doctorReports.isEmpty {
+                            store.runDoctor()
+                        }
+                    }
                 )) {
                     ForEach(AppLanguage.allCases) { option in
                         Text(option.displayName(in: lang)).tag(option)

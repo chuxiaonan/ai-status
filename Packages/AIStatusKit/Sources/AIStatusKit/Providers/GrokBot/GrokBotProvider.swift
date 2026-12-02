@@ -89,22 +89,25 @@ public struct GrokBotProvider: QuotaProvider {
     }
 
     public func diagnose(context: ProviderExecutionContext) async -> ProviderDoctorReport {
+        let lang = context.language
         var checks: [DoctorCheckItem] = []
 
         if FileManager.default.isReadableFile(atPath: desktopStatusURL.path),
            let data = try? Data(contentsOf: desktopStatusURL),
            let status = try? JSONDecoder().decode(GrokBotDesktopStatusDTO.self, from: data) {
-            let stateText = status.signedIn == true ? "已登录" : "未登录"
+            let stateText = status.signedIn == true
+                ? L10n.t("已登录", "Signed in", lang: lang)
+                : L10n.t("未登录", "Signed out", lang: lang)
             let ver = status.appVersion ?? "unknown"
             checks.append(DoctorCheckItem(
-                title: "Grok Bot 桌面端状态",
-                detail: "v\(ver) · \(stateText)（严格只读，不解密 sand-secrets.json）",
+                title: L10n.t("Grok Bot 桌面端状态", "Grok Bot Desktop Status", lang: lang),
+                detail: L10n.t("v\(ver) · \(stateText)（严格只读，不解密 sand-secrets.json）", "v\(ver) · \(stateText) (read-only; sand-secrets.json untouched)", lang: lang),
                 status: status.signedIn == true ? .ok : .warning
             ))
         } else {
             checks.append(DoctorCheckItem(
-                title: "Grok Bot 桌面端状态",
-                detail: "未找到 \(desktopStatusURL.path)",
+                title: L10n.t("Grok Bot 桌面端状态", "Grok Bot Desktop Status", lang: lang),
+                detail: L10n.t("未找到 \(desktopStatusURL.path)", "Not found: \(desktopStatusURL.path)", lang: lang),
                 status: .warning
             ))
         }
@@ -112,22 +115,26 @@ public struct GrokBotProvider: QuotaProvider {
         if let snap = readDesktopWeeklyUsageCache(now: context.now), let meter = snap.meters.first {
             let pct = QuotaEvaluators.formatRemainingPercent(meter.remainingPercent)
             checks.append(DoctorCheckItem(
-                title: "桌面端每周配额缓存 (weekly-usage.cache)",
-                detail: "已就绪 · \(snap.planLabel ?? "Grok Bot")（剩余 \(pct)）",
+                title: L10n.t("桌面端每周配额缓存 (weekly-usage.cache)", "Desktop Weekly Usage Cache", lang: lang),
+                detail: L10n.t("已就绪 · \(snap.planLabel ?? "Grok Bot")（剩余 \(pct)）", "Ready · \(snap.planLabel ?? "Grok Bot") (\(pct) left)", lang: lang),
                 status: .ok
             ))
         } else {
             checks.append(DoctorCheckItem(
-                title: "桌面端每周配额缓存 (weekly-usage.cache)",
-                detail: "暂未找到缓存文件",
+                title: L10n.t("桌面端每周配额缓存 (weekly-usage.cache)", "Desktop Weekly Usage Cache", lang: lang),
+                detail: L10n.t("暂未找到缓存文件", "Cache file not found yet", lang: lang),
                 status: .warning
             ))
         }
 
         if let cliPath = await pathResolver.resolve(binaryName: "grokbot", customOverridePath: context.customBinaryPath) {
-            checks.append(DoctorCheckItem(title: "grokbot CLI（备选）", detail: cliPath, status: .ok))
+            checks.append(DoctorCheckItem(title: L10n.t("grokbot CLI（备选）", "grokbot CLI (Optional)", lang: lang), detail: cliPath, status: .ok))
         } else {
-            checks.append(DoctorCheckItem(title: "grokbot CLI（备选）", detail: "未安装（使用桌面端只读缓存无需 CLI）", status: .warning))
+            checks.append(DoctorCheckItem(
+                title: L10n.t("grokbot CLI（备选）", "grokbot CLI (Optional)", lang: lang),
+                detail: L10n.t("未安装（使用桌面端只读缓存无需 CLI）", "Not installed (not needed when desktop cache is active)", lang: lang),
+                status: .warning
+            ))
         }
 
         return ProviderDoctorReport(provider: .grokBot, checks: checks)

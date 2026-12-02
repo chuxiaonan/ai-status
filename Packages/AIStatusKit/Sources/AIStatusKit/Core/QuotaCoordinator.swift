@@ -145,6 +145,7 @@ public actor QuotaCoordinator {
         let context = ProviderExecutionContext(
             customBinaryPath: currentSettings.customBinaryPaths[providerID],
             overrideSecret: secrets.readSecret(for: providerID),
+            language: currentSettings.language.resolved(),
             now: Date()
         )
 
@@ -182,6 +183,7 @@ public actor QuotaCoordinator {
             let context = ProviderExecutionContext(
                 customBinaryPath: currentSettings.customBinaryPaths[pid],
                 overrideSecret: secrets.readSecret(for: pid),
+                language: currentSettings.language.resolved(),
                 now: Date()
             )
             let report = await provider.diagnose(context: context)

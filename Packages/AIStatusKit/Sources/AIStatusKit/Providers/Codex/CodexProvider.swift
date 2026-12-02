@@ -145,6 +145,7 @@ public struct CodexProvider: QuotaProvider {
     }
 
     public func diagnose(context: ProviderExecutionContext) async -> ProviderDoctorReport {
+        let lang = context.language
         var checks: [DoctorCheckItem] = []
 
         let authURL = resolveAuthFileURL(environment: context.environment)
@@ -154,43 +155,47 @@ public struct CodexProvider: QuotaProvider {
                auth.tokens?.accessToken != nil {
                 let mode = auth.authMode ?? "unknown"
                 checks.append(DoctorCheckItem(
-                    title: "本地登录凭证",
-                    detail: "\(authURL.path) 已就绪 (auth_mode: \(mode))",
+                    title: L10n.t("本地登录凭证", "Local Auth Session", lang: lang),
+                    detail: L10n.t("\(authURL.path) 已就绪 (auth_mode: \(mode))", "\(authURL.path) ready (auth_mode: \(mode))", lang: lang),
                     status: .ok
                 ))
             } else {
                 checks.append(DoctorCheckItem(
-                    title: "本地登录凭证",
-                    detail: "\(authURL.path) 存在但缺少有效 access_token",
+                    title: L10n.t("本地登录凭证", "Local Auth Session", lang: lang),
+                    detail: L10n.t("\(authURL.path) 存在但缺少有效 access_token", "\(authURL.path) exists but lacks access_token", lang: lang),
                     status: .warning
                 ))
             }
         } else {
             checks.append(DoctorCheckItem(
-                title: "本地登录凭证",
-                detail: "未找到 \(authURL.path)",
+                title: L10n.t("本地登录凭证", "Local Auth Session", lang: lang),
+                detail: L10n.t("未找到 \(authURL.path)", "Not found: \(authURL.path)", lang: lang),
                 status: .warning
             ))
         }
 
         if let cliPath = await pathResolver.resolve(binaryName: "codex", customOverridePath: context.customBinaryPath) {
-            checks.append(DoctorCheckItem(title: "Codex CLI（备选）", detail: cliPath, status: .ok))
+            checks.append(DoctorCheckItem(title: L10n.t("Codex CLI（备选）", "Codex CLI (Optional)", lang: lang), detail: cliPath, status: .ok))
         } else {
-            checks.append(DoctorCheckItem(title: "Codex CLI（备选）", detail: "未安装（使用 auth.json 直连模式无需 CLI）", status: .warning))
+            checks.append(DoctorCheckItem(
+                title: L10n.t("Codex CLI（备选）", "Codex CLI (Optional)", lang: lang),
+                detail: L10n.t("未安装（使用 auth.json 直连模式无需 CLI）", "Not installed (not needed when auth.json direct mode is active)", lang: lang),
+                status: .warning
+            ))
         }
 
         let probeResult = await fetchSnapshot(context: context)
         switch probeResult {
         case .snapshot(let snap):
             checks.append(DoctorCheckItem(
-                title: "实时配额连通性",
-                detail: "成功获取 \(snap.meters.count) 项配额窗口",
+                title: L10n.t("实时配额连通性", "Live Quota Probe", lang: lang),
+                detail: L10n.t("成功获取 \(snap.meters.count) 项配额窗口", "Fetched \(snap.meters.count) quota window(s)", lang: lang),
                 status: .ok
             ))
         case .authRequired(let hint):
-            checks.append(DoctorCheckItem(title: "实时配额连通性", detail: hint, status: .failed))
+            checks.append(DoctorCheckItem(title: L10n.t("实时配额连通性", "Live Quota Probe", lang: lang), detail: hint, status: .failed))
         case .hostOffline(let reason), .failure(let reason):
-            checks.append(DoctorCheckItem(title: "实时配额连通性", detail: reason, status: .failed))
+            checks.append(DoctorCheckItem(title: L10n.t("实时配额连通性", "Live Quota Probe", lang: lang), detail: reason, status: .failed))
         }
 
         return ProviderDoctorReport(provider: .codex, checks: checks)

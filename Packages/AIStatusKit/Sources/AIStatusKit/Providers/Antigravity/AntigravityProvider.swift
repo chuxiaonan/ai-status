@@ -113,28 +113,31 @@ public struct AntigravityProvider: QuotaProvider {
     }
 
     public func diagnose(context: ProviderExecutionContext) async -> ProviderDoctorReport {
+        let lang = context.language
         var checks: [DoctorCheckItem] = []
         let servers = await processInspector.findAntigravityServers()
 
         if let first = servers.first {
             let portList = first.ports.map(String.init).joined(separator: ", ")
             checks.append(DoctorCheckItem(
-                title: "本地 Language Server 进程",
-                detail: "检测到 PID \(first.pid)（监听端口: \(portList)）",
+                title: L10n.t("本地 Language Server 进程", "Local Language Server", lang: lang),
+                detail: L10n.t("检测到 PID \(first.pid)（监听端口: \(portList)）", "Detected PID \(first.pid) (ports: \(portList))", lang: lang),
                 status: .ok
             ))
             let hasCsrf = (context.overrideSecret != nil)
                 || (first.csrfToken != nil)
                 || (context.environment["ANTIGRAVITY_CSRF_TOKEN"] != nil)
             checks.append(DoctorCheckItem(
-                title: "CSRF 鉴权令牌",
-                detail: hasCsrf ? "已获取 CSRF Token" : "未在启动参数或环境中找到 CSRF Token，可在下方手动覆盖",
+                title: L10n.t("CSRF 鉴权令牌", "CSRF Token", lang: lang),
+                detail: hasCsrf
+                    ? L10n.t("已获取 CSRF Token", "CSRF token available", lang: lang)
+                    : L10n.t("未在启动参数或环境中找到 CSRF Token，可在下方手动覆盖", "No CSRF token found; configure override below", lang: lang),
                 status: hasCsrf ? .ok : .warning
             ))
         } else {
             checks.append(DoctorCheckItem(
-                title: "本地 Language Server 进程",
-                detail: "当前未检测到运行中的 Antigravity 服务（打开 IDE / App 后自动恢复）",
+                title: L10n.t("本地 Language Server 进程", "Local Language Server", lang: lang),
+                detail: L10n.t("当前未检测到运行中的 Antigravity 服务（打开 IDE / App 后自动恢复）", "Antigravity is not running (auto-connects when launched)", lang: lang),
                 status: .warning
             ))
         }
@@ -143,16 +146,16 @@ public struct AntigravityProvider: QuotaProvider {
         switch probe {
         case .snapshot(let snap):
             checks.append(DoctorCheckItem(
-                title: "Connect-RPC 配额接口",
-                detail: "成功拉取 \(snap.meters.count) 个模型配额池",
+                title: L10n.t("Connect-RPC 配额接口", "Connect-RPC Quota Endpoint", lang: lang),
+                detail: L10n.t("成功拉取 \(snap.meters.count) 个模型配额池", "Fetched \(snap.meters.count) model quota pool(s)", lang: lang),
                 status: .ok
             ))
         case .hostOffline(let reason):
-            checks.append(DoctorCheckItem(title: "Connect-RPC 配额接口", detail: reason, status: .warning))
+            checks.append(DoctorCheckItem(title: L10n.t("Connect-RPC 配额接口", "Connect-RPC Quota Endpoint", lang: lang), detail: reason, status: .warning))
         case .authRequired(let hint):
-            checks.append(DoctorCheckItem(title: "Connect-RPC 配额接口", detail: hint, status: .failed))
+            checks.append(DoctorCheckItem(title: L10n.t("Connect-RPC 配额接口", "Connect-RPC Quota Endpoint", lang: lang), detail: hint, status: .failed))
         case .failure(let msg):
-            checks.append(DoctorCheckItem(title: "Connect-RPC 配额接口", detail: msg, status: .failed))
+            checks.append(DoctorCheckItem(title: L10n.t("Connect-RPC 配额接口", "Connect-RPC Quota Endpoint", lang: lang), detail: msg, status: .failed))
         }
 
         return ProviderDoctorReport(provider: .antigravity, checks: checks)

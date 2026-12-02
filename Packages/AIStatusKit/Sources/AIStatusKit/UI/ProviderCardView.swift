@@ -80,7 +80,7 @@ public struct ProviderCardView: View {
         if let snapshot {
             switch snapshot.freshness {
             case .live:
-                Text(snapshot.planLabel ?? L10n.t("本地实时", "Live", lang: lang))
+                Text(localizedPlanLabel(snapshot.planLabel))
                     .font(.system(size: 10.5, weight: .medium))
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 7)
@@ -163,7 +163,7 @@ public struct ProviderCardView: View {
                         HStack(spacing: 4) {
                             Text("\(L10n.t(aux.label, "Credits", lang: lang)):")
                                 .foregroundStyle(.secondary)
-                            Text(aux.formattedBalance)
+                            Text(localizedBalance(aux.formattedBalance))
                                 .fontWeight(.medium)
                             if let onDemand = aux.isOnDemandEnabled {
                                 Text("· \(onDemand ? L10n.t("按需超额已开启", "On-Demand On", lang: lang) : L10n.t("未开启按需超额", "On-Demand Off", lang: lang))")
@@ -216,6 +216,24 @@ public struct ProviderCardView: View {
             .buttonStyle(.bordered)
             .controlSize(.small)
         }
+    }
+
+    private func localizedPlanLabel(_ raw: String?) -> String {
+        guard let raw, !raw.isEmpty else {
+            return L10n.t("本地实时", "Live", lang: lang)
+        }
+        guard lang == .en else { return raw }
+        switch raw {
+        case "本地实时", "本地连接正常":
+            return "Local Live"
+        default:
+            return raw
+        }
+    }
+
+    private func localizedBalance(_ raw: String) -> String {
+        guard lang == .en else { return raw }
+        return raw.replacingOccurrences(of: " 可用", with: " available")
     }
 
     private static func formatHHmm(_ date: Date) -> String {
